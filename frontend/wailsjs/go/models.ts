@@ -23,6 +23,103 @@ export namespace library {
 
 }
 
+export namespace scheduler {
+	
+	export class QueueItem {
+	    achievementId: string;
+	    name: string;
+	    description: string;
+	    rarityPercent: number;
+	    plannedDelaySec: number;
+	    targetTimestamp: number;
+	    status: string;
+	    error?: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new QueueItem(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.achievementId = source["achievementId"];
+	        this.name = source["name"];
+	        this.description = source["description"];
+	        this.rarityPercent = source["rarityPercent"];
+	        this.plannedDelaySec = source["plannedDelaySec"];
+	        this.targetTimestamp = source["targetTimestamp"];
+	        this.status = source["status"];
+	        this.error = source["error"];
+	    }
+	}
+	export class SchedulerConfig {
+	    baseDelayMinutes: number;
+	    randomJitterSeconds: number;
+	    multiPhasePauseAfter: number;
+	    multiPhasePauseHours: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new SchedulerConfig(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.baseDelayMinutes = source["baseDelayMinutes"];
+	        this.randomJitterSeconds = source["randomJitterSeconds"];
+	        this.multiPhasePauseAfter = source["multiPhasePauseAfter"];
+	        this.multiPhasePauseHours = source["multiPhasePauseHours"];
+	    }
+	}
+	export class QueueSnapshot {
+	    appId: number;
+	    config: SchedulerConfig;
+	    items: QueueItem[];
+	    running: boolean;
+	    paused: boolean;
+	    currentItemId: string;
+	    remainingSeconds: number;
+	    etaTimestamp: number;
+	    completedCount: number;
+	    totalCount: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new QueueSnapshot(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.appId = source["appId"];
+	        this.config = this.convertValues(source["config"], SchedulerConfig);
+	        this.items = this.convertValues(source["items"], QueueItem);
+	        this.running = source["running"];
+	        this.paused = source["paused"];
+	        this.currentItemId = source["currentItemId"];
+	        this.remainingSeconds = source["remainingSeconds"];
+	        this.etaTimestamp = source["etaTimestamp"];
+	        this.completedCount = source["completedCount"];
+	        this.totalCount = source["totalCount"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+
+}
+
 export namespace service {
 	
 	export class AchievementChange {

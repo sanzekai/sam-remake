@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"sam-remake/internal/library"
+	"sam-remake/internal/scheduler"
 	"sam-remake/internal/steam"
 )
 
@@ -35,11 +36,18 @@ type SAMService struct {
 	mu           sync.Mutex
 	client       *steam.Client
 	currentAppID uint32
+	achievements []steam.Achievement
+	scheduler    *scheduler.Scheduler
 }
 
 // NewSAMService creates a new SAMService instance.
-func NewSAMService() *SAMService {
-	return &SAMService{}
+func NewSAMService(emit scheduler.EventEmitter) *SAMService {
+	svc := &SAMService{}
+	sched, err := scheduler.NewScheduler(svc, emit)
+	if err == nil {
+		svc.scheduler = sched
+	}
+	return svc
 }
 
 // GetInstalledGames returns all locally installed Steam games from libraryfolders.vdf.
@@ -114,8 +122,18 @@ func (s *SAMService) ConnectGame(appID uint32) (*GameSessionData, error) {
 		}
 	}
 
+	// Enrich with Steam Web API global rarity if available
+	if rarityMap, err := steam.FetchGlobalRarity(appID); err == nil && len(rarityMap) > 0 {
+		for i := range achievements {
+			if pct, ok := rarityMap[achievements[i].ID]; ok {
+				achievements[i].GlobalPercent = float32(pct)
+			}
+		}
+	}
+
 	s.client = client
 	s.currentAppID = appID
+	s.achievements = achievements
 
 	return &GameSessionData{
 		AppID:        appID,
@@ -195,4 +213,117 @@ func (s *SAMService) ResetAllStats(appID uint32, alsoAchievements bool) error {
 	}
 	s.client.RunCallbacks()
 	return nil
+}
+
+// FetchGlobalRarity fetches global achievement percentages from Steam Web API.
+func (s *SAMService) FetchGlobalRarity(appID uint32) (map[string]float64, error) {
+	return steam.FetchGlobalRarity(appID)
+}
+
+// UnlockAchievement implements scheduler.SteamUnlocker.
+func (s *SAMService) UnlockAchievement(appID uint32, achievementID string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	if s.client == nil || s.currentAppID != appID {
+		return fmt.Errorf("not connected to AppID %d", appID)
+	}
+	if err := s.client.SetAchievement(achievementID); err != nil {
+		return err
+	}
+	if err := s.client.StoreStats(); err != nil {
+		return err
+	}
+	s.client.RunCallbacks()
+	return nil
+}
+
+// RunCallbacks implements scheduler.SteamUnlocker.
+func (s *SAMService) RunCallbacks(appID uint32) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	if s.client != nil && s.currentAppID == appID {
+		s.client.RunCallbacks()
+	}
+}
+
+// BuildSmartQueue builds and persists a timed unlock queue for the given achievement IDs.
+func (s *SAMService) BuildSmartQueue(appID uint32, achievementIDs []string, config scheduler.SchedulerConfig) ([]scheduler.QueueItem, error) {
+	if s.scheduler == nil {
+		return nil, fmt.Errorf("scheduler not initialized")
+	}
+
+	s.mu.Lock()
+	achByID := make(map[string]steam.Achievement, len(s.achievements))
+	for _, a := range s.achievements {
+		achByID[a.ID] = a
+	}
+	s.mu.Unlock()
+
+	items := make([]scheduler.QueueItem, 0, len(achievementIDs))
+	for _, id := range achievementIDs {
+		a := achByID[id]
+		name := a.Name
+		if name == "" {
+			name = id
+		}
+		items = append(items, scheduler.QueueItem{
+			AchievementID: id,
+			Name:          name,
+			Description:   a.Description,
+			RarityPercent: float64(a.GlobalPercent),
+		})
+	}
+
+	return s.scheduler.BuildQueue(appID, items, config)
+}
+
+// StartQueue starts or resumes the Smart Queue worker.
+func (s *SAMService) StartQueue(appID uint32) error {
+	if s.scheduler == nil {
+		return fmt.Errorf("scheduler not initialized")
+	}
+	return s.scheduler.StartQueue(appID)
+}
+
+// PauseQueue pauses the Smart Queue worker.
+func (s *SAMService) PauseQueue() error {
+	if s.scheduler == nil {
+		return fmt.Errorf("scheduler not initialized")
+	}
+	return s.scheduler.PauseQueue()
+}
+
+// ClearQueue stops and clears the Smart Queue.
+func (s *SAMService) ClearQueue() error {
+	if s.scheduler == nil {
+		return fmt.Errorf("scheduler not initialized")
+	}
+	return s.scheduler.ClearQueue()
+}
+
+// ReorderQueue updates the order of pending items in the Smart Queue.
+func (s *SAMService) ReorderQueue(orderedIDs []string) error {
+	if s.scheduler == nil {
+		return fmt.Errorf("scheduler not initialized")
+	}
+	return s.scheduler.ReorderQueue(orderedIDs)
+}
+
+// RemoveQueueItem removes an item from the Smart Queue.
+func (s *SAMService) RemoveQueueItem(id string) error {
+	if s.scheduler == nil {
+		return fmt.Errorf("scheduler not initialized")
+	}
+	return s.scheduler.RemoveItem(id)
+}
+
+// GetQueueState returns the current Smart Queue snapshot.
+func (s *SAMService) GetQueueState() (*scheduler.QueueSnapshot, error) {
+	if s.scheduler == nil {
+		return nil, fmt.Errorf("scheduler not initialized")
+	}
+	snap := s.scheduler.GetState()
+	return &snap, nil
 }

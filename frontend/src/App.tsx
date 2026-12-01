@@ -1,11 +1,20 @@
 import { useEffect, useState } from "react";
 import {
+  BuildSmartQueue,
+  ClearQueue,
   CommitChanges,
   ConnectGame,
+  FetchGlobalRarity,
   GetInstalledGames,
+  GetQueueState,
+  PauseQueue,
+  RemoveQueueItem,
+  ReorderQueue,
   ResetAllStats,
+  StartQueue,
 } from "../wailsjs/go/main/App";
-import { library, service, steam } from "../wailsjs/go/models";
+import { EventsOn } from "../wailsjs/runtime/runtime";
+import { library, scheduler, service, steam } from "../wailsjs/go/models";
 import { Sidebar } from "./components/Sidebar";
 import { HomeGrid } from "./components/HomeGrid";
 import { GameWorkspace } from "./components/GameWorkspace";
@@ -28,6 +37,7 @@ function App() {
   const [pendingStats, setPendingStats] = useState<
     Record<string, { type: string; intValue: number; floatValue: number }>
   >({});
+  const [queueState, setQueueState] = useState<scheduler.QueueSnapshot | null>(null);
 
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
@@ -47,12 +57,35 @@ function App() {
 
   useEffect(() => {
     GetInstalledGames()
-      .then((list) => {
-        setGames(list || []);
+      .then((list) => setGames(list || []))
+      .catch((err) => setErrorMsg(String(err)));
+
+    GetQueueState()
+      .then((snap) => {
+        if (snap) setQueueState(snap);
       })
-      .catch((err) => {
-        setErrorMsg(String(err));
-      });
+      .catch(() => {});
+
+    const unsubscribe = EventsOn("queue:tick", (snap: scheduler.QueueSnapshot) => {
+      setQueueState(snap);
+      // Reflect newly completed achievements in the active achievement list
+      if (snap?.items?.length) {
+        const completedIds = new Set(
+          snap.items.filter((i) => i.status === "COMPLETED").map((i) => i.achievementId)
+        );
+        if (completedIds.size > 0) {
+          setAchievements((prev) =>
+            prev.map((a) => (completedIds.has(a.id) ? { ...a, isUnlocked: true } : a))
+          );
+        }
+      }
+    });
+
+    return () => {
+      if (typeof unsubscribe === "function") {
+        unsubscribe();
+      }
+    };
   }, []);
 
   const toggleFavorite = (appId: number) => {
@@ -170,7 +203,6 @@ function App() {
 
       await CommitChanges(selectedAppId, achChanges, statChanges);
 
-      // Refresh session state after commit
       const refreshed = await ConnectGame(selectedAppId);
       setAchievements(refreshed.achievements || []);
       setStats(refreshed.stats || []);
@@ -197,12 +229,103 @@ function App() {
       setStats(refreshed.stats || []);
       setPendingAch({});
       setPendingStats({});
-      setStatusMsg(
-        alsoAchievements ? "Reset all stats and achievements." : "Reset all stats."
-      );
+      setStatusMsg(alsoAchievements ? "Reset all stats and achievements." : "Reset all stats.");
     } catch (err) {
       setErrorMsg(`Reset failed: ${String(err)}`);
       setStatusMsg(null);
+    }
+  };
+
+  const handleFetchRarity = async () => {
+    if (!selectedAppId) return;
+    try {
+      const rarityMap = await FetchGlobalRarity(selectedAppId);
+      if (rarityMap && Object.keys(rarityMap).length > 0) {
+        setAchievements((prev) =>
+          prev.map((a) => ({
+            ...a,
+            globalPercent: rarityMap[a.id] !== undefined ? rarityMap[a.id] : -1,
+          }))
+        );
+        setStatusMsg("Updated global achievement rarity from Steam Web API.");
+      }
+    } catch {
+      // ignore rarity errors gracefully
+    }
+  };
+
+  const refreshQueueState = async () => {
+    try {
+      const snap = await GetQueueState();
+      setQueueState(snap);
+    } catch {
+      // ignore
+    }
+  };
+
+  const handleBuildQueue = async (ids: string[], cfg: scheduler.SchedulerConfig) => {
+    if (!selectedAppId) return;
+    setErrorMsg(null);
+    try {
+      await BuildSmartQueue(selectedAppId, ids, cfg);
+      await refreshQueueState();
+      setStatusMsg(`Built Smart Queue with ${ids.length} item(s).`);
+    } catch (err) {
+      setErrorMsg(`Failed to build queue: ${String(err)}`);
+    }
+  };
+
+  const handleStartQueue = async () => {
+    if (!selectedAppId) return;
+    setErrorMsg(null);
+    try {
+      await StartQueue(selectedAppId);
+      await refreshQueueState();
+      setStatusMsg("Smart Queue started.");
+    } catch (err) {
+      setErrorMsg(`Failed to start queue: ${String(err)}`);
+    }
+  };
+
+  const handlePauseQueue = async () => {
+    setErrorMsg(null);
+    try {
+      await PauseQueue();
+      await refreshQueueState();
+      setStatusMsg("Smart Queue paused.");
+    } catch (err) {
+      setErrorMsg(`Failed to pause queue: ${String(err)}`);
+    }
+  };
+
+  const handleClearQueue = async () => {
+    setErrorMsg(null);
+    try {
+      await ClearQueue();
+      await refreshQueueState();
+      setStatusMsg("Smart Queue cleared.");
+    } catch (err) {
+      setErrorMsg(`Failed to clear queue: ${String(err)}`);
+    }
+  };
+
+  const handleReorderQueue = async (orderedIds: string[]) => {
+    setErrorMsg(null);
+    try {
+      await ReorderQueue(orderedIds);
+      await refreshQueueState();
+    } catch (err) {
+      setErrorMsg(`Failed to reorder queue: ${String(err)}`);
+    }
+  };
+
+  const handleRemoveQueueItem = async (id: string) => {
+    setErrorMsg(null);
+    try {
+      await RemoveQueueItem(id);
+      await refreshQueueState();
+    } catch (err) {
+      setErrorMsg(`Failed to remove queue item: ${String(err)}`);
     }
   };
 
@@ -264,6 +387,7 @@ function App() {
               stats={stats}
               pendingAch={pendingAch}
               pendingStats={pendingStats}
+              queueState={queueState}
               isFavorite={favorites.has(selectedAppId)}
               isCommitting={isCommitting}
               onToggleFavorite={() => toggleFavorite(selectedAppId)}
@@ -272,6 +396,13 @@ function App() {
               onChangeStat={handleChangeStat}
               onCommitChanges={handleCommitChanges}
               onResetAll={handleResetAll}
+              onFetchRarity={handleFetchRarity}
+              onBuildQueue={handleBuildQueue}
+              onStartQueue={handleStartQueue}
+              onPauseQueue={handlePauseQueue}
+              onClearQueue={handleClearQueue}
+              onReorderQueue={handleReorderQueue}
+              onRemoveQueueItem={handleRemoveQueueItem}
             />
           )}
         </main>
@@ -281,6 +412,7 @@ function App() {
         connectedAppId={selectedAppId}
         pendingCount={pendingCount}
         statusMessage={statusMsg}
+        queueState={queueState}
       />
     </div>
   );

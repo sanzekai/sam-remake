@@ -20,7 +20,8 @@ import {
   Unlock,
   AlertTriangle,
 } from "lucide-react";
-import { steam } from "../../wailsjs/go/models";
+import { scheduler, steam } from "../../wailsjs/go/models";
+import { SmartQueuePanel } from "./SmartQueuePanel";
 
 interface GameWorkspaceProps {
   appId: number;
@@ -29,6 +30,7 @@ interface GameWorkspaceProps {
   stats: steam.StatDefinition[];
   pendingAch: Record<string, boolean>;
   pendingStats: Record<string, { intValue: number; floatValue: number }>;
+  queueState: scheduler.QueueSnapshot | null;
   isFavorite: boolean;
   isCommitting: boolean;
   onToggleFavorite: () => void;
@@ -37,6 +39,13 @@ interface GameWorkspaceProps {
   onChangeStat: (id: string, type: string, value: number) => void;
   onCommitChanges: () => void;
   onResetAll: (alsoAchievements: boolean) => void;
+  onFetchRarity: () => Promise<void>;
+  onBuildQueue: (ids: string[], cfg: scheduler.SchedulerConfig) => Promise<void>;
+  onStartQueue: () => Promise<void>;
+  onPauseQueue: () => Promise<void>;
+  onClearQueue: () => Promise<void>;
+  onReorderQueue: (orderedIds: string[]) => Promise<void>;
+  onRemoveQueueItem: (id: string) => Promise<void>;
 }
 
 export const GameWorkspace: React.FC<GameWorkspaceProps> = ({
@@ -46,6 +55,7 @@ export const GameWorkspace: React.FC<GameWorkspaceProps> = ({
   stats,
   pendingAch,
   pendingStats,
+  queueState,
   isFavorite,
   isCommitting,
   onToggleFavorite,
@@ -54,6 +64,13 @@ export const GameWorkspace: React.FC<GameWorkspaceProps> = ({
   onChangeStat,
   onCommitChanges,
   onResetAll,
+  onFetchRarity,
+  onBuildQueue,
+  onStartQueue,
+  onPauseQueue,
+  onClearQueue,
+  onReorderQueue,
+  onRemoveQueueItem,
 }) => {
   const [mainTab, setMainTab] = useState<"manual" | "queue">("manual");
   const [manualSubTab, setManualSubTab] = useState<"achievements" | "stats">("achievements");
@@ -98,7 +115,12 @@ export const GameWorkspace: React.FC<GameWorkspaceProps> = ({
     }
 
     if (sortByRarity) {
-      list.sort((a, b) => a.globalPercent - b.globalPercent);
+      list.sort((a, b) => {
+        const aEff = pendingAch[a.id] !== undefined ? pendingAch[a.id] : a.isUnlocked;
+        const bEff = pendingAch[b.id] !== undefined ? pendingAch[b.id] : b.isUnlocked;
+        if (aEff !== bEff) return aEff ? 1 : -1;
+        return (b.globalPercent ?? -1) - (a.globalPercent ?? -1);
+      });
     }
 
     return list;
@@ -203,7 +225,13 @@ export const GameWorkspace: React.FC<GameWorkspaceProps> = ({
           </button>
 
           <button
-            onClick={() => setSortByRarity(!sortByRarity)}
+            onClick={async () => {
+              const next = !sortByRarity;
+              setSortByRarity(next);
+              if (next) {
+                await onFetchRarity();
+              }
+            }}
             className={`flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-medium border transition cursor-pointer ${
               sortByRarity
                 ? "bg-[#1a9fff]/20 border-[#1a9fff] text-[#66c0f4]"
@@ -246,16 +274,17 @@ export const GameWorkspace: React.FC<GameWorkspaceProps> = ({
 
       {/* Main Content Area */}
       {mainTab === "queue" ? (
-        <div className="flex-1 flex items-center justify-center p-8">
-          <div className="bg-[#16202d] border border-[#2a475e] rounded-lg p-8 max-w-md text-center space-y-3">
-            <Clock className="w-10 h-10 text-[#66c0f4] mx-auto" />
-            <h2 className="text-lg font-bold text-white">Smart Queue & Timed Unlocker</h2>
-            <p className="text-xs text-[#8f98a0] leading-relaxed">
-              Scheduled unlocking with random jitter, multi-phase pauses, and persistent queue state
-              will be implemented in <span className="text-[#66c0f4] font-semibold">Sprint 3</span>.
-            </p>
-          </div>
-        </div>
+        <SmartQueuePanel
+          appId={appId}
+          achievements={achievements}
+          queueState={queueState}
+          onBuildQueue={onBuildQueue}
+          onStartQueue={onStartQueue}
+          onPauseQueue={onPauseQueue}
+          onClearQueue={onClearQueue}
+          onReorderQueue={onReorderQueue}
+          onRemoveItem={onRemoveQueueItem}
+        />
       ) : (
         <div className="flex-1 flex flex-col overflow-hidden">
           {/* Sub-Tabs & Filter Bar */}
@@ -445,7 +474,7 @@ export const GameWorkspace: React.FC<GameWorkspaceProps> = ({
                         <div className="flex items-center gap-4 shrink-0">
                           <div className="text-right">
                             <div className="text-xs font-mono text-[#66c0f4]">
-                              {ach.globalPercent.toFixed(1)}%
+                              {ach.globalPercent >= 0 ? `${ach.globalPercent.toFixed(1)}%` : "N/A"}
                             </div>
                             <div className="text-[10px] text-[#67707b]">Global</div>
                           </div>

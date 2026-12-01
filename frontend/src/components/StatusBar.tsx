@@ -1,16 +1,27 @@
 import React from "react";
+import { scheduler } from "../../wailsjs/go/models";
 
 interface StatusBarProps {
   connectedAppId: number | null;
   pendingCount: number;
   statusMessage: string | null;
+  queueState: scheduler.QueueSnapshot | null;
+}
+
+function formatSec(sec: number): string {
+  const mins = Math.floor(sec / 60);
+  const rem = sec % 60;
+  return `${String(mins).padStart(2, "0")}:${String(rem).padStart(2, "0")}`;
 }
 
 export const StatusBar: React.FC<StatusBarProps> = ({
   connectedAppId,
   pendingCount,
   statusMessage,
+  queueState,
 }) => {
+  const queueRunning = Boolean(queueState?.running);
+
   return (
     <footer className="h-7 bg-[#14161c] border-t border-[#2a475e] px-4 flex items-center justify-between text-[11px] text-[#8f98a0] shrink-0">
       <div className="flex items-center gap-2">
@@ -26,9 +37,17 @@ export const StatusBar: React.FC<StatusBarProps> = ({
         </span>
       </div>
 
-      {statusMessage && (
-        <span className="text-[#66c0f4] font-medium truncate max-w-md">{statusMessage}</span>
-      )}
+      <div className="flex items-center gap-4">
+        {queueRunning && queueState && (
+          <span className="text-[#a4e04b] font-mono font-medium">
+            Queue Running: {queueState.completedCount}/{queueState.totalCount} • Next{" "}
+            {queueState.currentItemId} in {formatSec(queueState.remainingSeconds)}
+          </span>
+        )}
+        {statusMessage && (
+          <span className="text-[#66c0f4] font-medium truncate max-w-md">{statusMessage}</span>
+        )}
+      </div>
     </footer>
   );
 };
