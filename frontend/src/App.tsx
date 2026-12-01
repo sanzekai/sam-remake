@@ -7,12 +7,13 @@ import {
   DisconnectGame,
   FetchGlobalRarity,
   GetActiveSession,
-  GetInstalledGames,
+  GetLibraryGames,
   GetQueueState,
   PauseQueue,
   RemoveQueueItem,
   ReorderQueue,
   ResetAllStats,
+  ResolveCustomAppID,
   StartQueue,
 } from "../wailsjs/go/main/App";
 import { EventsOn } from "../wailsjs/runtime/runtime";
@@ -64,7 +65,7 @@ function App() {
   });
 
   useEffect(() => {
-    GetInstalledGames()
+    GetLibraryGames()
       .then((list) => setGames(list || []))
       .catch((err) => setErrorMsg(String(err)));
 
@@ -380,6 +381,22 @@ function App() {
     }
   };
 
+  const handleOpenCustomAppId = async (appId: number) => {
+    setErrorMsg(null);
+    setLoadingAppId(appId);
+    try {
+      const resolved = await ResolveCustomAppID(appId);
+      setGames((prev) => {
+        if (prev.some((g) => g.appId === resolved.appId)) return prev;
+        return [resolved, ...prev];
+      });
+      await handleSelectGame(resolved.appId, resolved.name);
+    } catch (err) {
+      setErrorMsg(String(err));
+      setLoadingAppId(null);
+    }
+  };
+
   const pendingCount = Object.keys(pendingAch).length + Object.keys(pendingStats).length;
 
   return (
@@ -395,6 +412,7 @@ function App() {
           loadingAppId={loadingAppId}
           onSelectHome={() => setActiveView("home")}
           onSelectGame={handleSelectGame}
+          onOpenCustomAppId={handleOpenCustomAppId}
         />
 
         <main className="flex-1 flex flex-col min-w-0 bg-[#1b2838] relative overflow-hidden">
@@ -430,6 +448,7 @@ function App() {
               favorites={favorites}
               onSelectGame={handleSelectGame}
               onToggleFavorite={toggleFavorite}
+              onOpenCustomAppId={handleOpenCustomAppId}
             />
           ) : (
             <GameWorkspace

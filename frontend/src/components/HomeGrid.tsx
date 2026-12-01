@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Gamepad2, Search, Star, Hash } from "lucide-react";
+import { Gamepad2, Search, Star, Hash, ArrowRight } from "lucide-react";
 import { library } from "../../wailsjs/go/models";
 
 interface HomeGridProps {
@@ -7,6 +7,7 @@ interface HomeGridProps {
   favorites: Set<number>;
   onSelectGame: (appId: number, name?: string) => void;
   onToggleFavorite: (appId: number) => void;
+  onOpenCustomAppId: (appId: number) => void;
 }
 
 export const HomeGrid: React.FC<HomeGridProps> = ({
@@ -14,14 +15,31 @@ export const HomeGrid: React.FC<HomeGridProps> = ({
   favorites,
   onSelectGame,
   onToggleFavorite,
+  onOpenCustomAppId,
 }) => {
   const [manualAppId, setManualAppId] = useState("");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [installFilter, setInstallFilter] = useState<"all" | "installed" | "uninstalled">("all");
+
+  const trimmedSearch = searchQuery.trim();
+  const isNumericSearch = /^\d+$/.test(trimmedSearch);
+  const parsedSearchAppId = isNumericSearch ? parseInt(trimmedSearch, 10) : 0;
+
+  const filteredGames = games.filter((g) => {
+    if (installFilter === "installed" && !g.isInstalled) return false;
+    if (installFilter === "uninstalled" && g.isInstalled) return false;
+    if (!trimmedSearch) return true;
+    return (
+      g.name.toLowerCase().includes(trimmedSearch.toLowerCase()) ||
+      String(g.appId).includes(trimmedSearch)
+    );
+  });
 
   const handleLoadManual = (e: React.FormEvent) => {
     e.preventDefault();
     const parsed = parseInt(manualAppId.trim(), 10);
     if (!isNaN(parsed) && parsed > 0) {
-      onSelectGame(parsed);
+      onOpenCustomAppId(parsed);
     }
   };
 
@@ -31,7 +49,7 @@ export const HomeGrid: React.FC<HomeGridProps> = ({
         <div>
           <h1 className="text-2xl font-bold text-white tracking-tight">Your Steam Library</h1>
           <p className="text-xs text-[#8f98a0] mt-1">
-            Select an installed game or enter any owned AppID to manage achievements and stats.
+            Select any owned game (installed or uninstalled) or enter an AppID to manage achievements and stats.
           </p>
         </div>
 
@@ -56,17 +74,68 @@ export const HomeGrid: React.FC<HomeGridProps> = ({
         </form>
       </div>
 
-      {games.length === 0 ? (
+      {/* Filter & Search Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="inline-flex items-center gap-1 bg-[#16202d] p-1 rounded border border-[#2a475e]">
+          {(
+            [
+              { key: "all", label: "All Owned" },
+              { key: "installed", label: "Installed" },
+              { key: "uninstalled", label: "Uninstalled" },
+            ] as const
+          ).map((tab) => (
+            <button
+              key={tab.key}
+              onClick={() => setInstallFilter(tab.key)}
+              className={`px-3 py-1 rounded text-xs font-semibold transition cursor-pointer ${
+                installFilter === tab.key
+                  ? "bg-[#2a475e] text-white"
+                  : "text-[#8f98a0] hover:text-white"
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+
+        <div className="relative w-64">
+          <Search className="w-3.5 h-3.5 text-[#8f98a0] absolute left-2.5 top-1/2 -translate-y-1/2" />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && parsedSearchAppId > 0) {
+                onOpenCustomAppId(parsedSearchAppId);
+              }
+            }}
+            placeholder="Filter library or type AppID..."
+            className="w-full bg-[#16202d] border border-[#2a475e] focus:border-[#66c0f4] rounded pl-8 pr-3 py-1.5 text-xs text-white placeholder-[#67707b] outline-none"
+          />
+        </div>
+      </div>
+
+      {isNumericSearch && parsedSearchAppId > 0 && (
+        <button
+          onClick={() => onOpenCustomAppId(parsedSearchAppId)}
+          className="w-full flex items-center justify-between px-4 py-3 rounded-md bg-[#1a9fff]/15 hover:bg-[#1a9fff]/25 border border-[#1a9fff]/40 text-[#66c0f4] text-sm font-semibold transition cursor-pointer"
+        >
+          <span>Open AppID: {parsedSearchAppId}</span>
+          <ArrowRight className="w-4 h-4" />
+        </button>
+      )}
+
+      {filteredGames.length === 0 ? (
         <div className="bg-[#16202d] border border-[#2a475e] rounded-lg p-12 text-center space-y-3">
           <Gamepad2 className="w-10 h-10 text-[#66c0f4] mx-auto opacity-70" />
-          <h2 className="text-base font-semibold text-white">No Installed Games Detected</h2>
+          <h2 className="text-base font-semibold text-white">No Matching Games Found</h2>
           <p className="text-xs text-[#8f98a0] max-w-md mx-auto">
             You can still connect to any owned game by entering its Steam AppID above.
           </p>
         </div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-          {games.map((game) => {
+          {filteredGames.map((game) => {
             const isFav = favorites.has(game.appId);
             return (
               <div
@@ -101,6 +170,11 @@ export const HomeGrid: React.FC<HomeGridProps> = ({
                   <span className="text-sm font-semibold text-white truncate group-hover:text-[#66c0f4] transition">
                     {game.name}
                   </span>
+                  {!game.isInstalled && (
+                    <span className="px-1.5 py-0.5 rounded bg-[#212631] text-[#8f98a0] text-[10px] font-medium shrink-0">
+                      Not Installed
+                    </span>
+                  )}
                 </div>
               </div>
             );

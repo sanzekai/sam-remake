@@ -11,6 +11,8 @@ const (
 	steamClientInterface    = "SteamClient018"
 	steamUserStatsInterface = "STEAMUSERSTATS_INTERFACE_VERSION013"
 	steamUserInterface      = "SteamUser012"
+	steamApps001Interface   = "STEAMAPPS_INTERFACE_VERSION001"
+	steamApps008Interface   = "STEAMAPPS_INTERFACE_VERSION008"
 
 	callbackUserStatsReceived = 1101 // k_iSteamUserStatsCallbacks (1100) + 1
 )
@@ -23,6 +25,17 @@ const (
 	scReleaseUser         = 4
 	scGetISteamUser       = 5
 	scGetISteamUserStats  = 13
+	scGetISteamApps       = 15
+)
+
+// ISteamApps001 vtable indices
+const (
+	sa001GetAppData = 0
+)
+
+// ISteamApps008 vtable indices
+const (
+	sa008IsSubscribedApp = 6
 )
 
 // ISteamUser012 vtable indices
@@ -86,6 +99,8 @@ type Client struct {
 	user           int32
 	steamUser      uintptr
 	steamUserStats uintptr
+	steamApps001   uintptr
+	steamApps008   uintptr
 	statsReceived  bool
 	statsResult    int32
 }
@@ -147,6 +162,15 @@ func (c *Client) Connect(appID uint32) error {
 		return fmt.Errorf("GetISteamUserStats(%s) returned null", steamUserStatsInterface)
 	}
 
+	if sa1Name, sa1Free, err := goStringToC(steamApps001Interface); err == nil {
+		c.steamApps001 = vtableCall(sc, scGetISteamApps, uintptr(user), uintptr(pipe), sa1Name)
+		sa1Free()
+	}
+	if sa8Name, sa8Free, err := goStringToC(steamApps008Interface); err == nil {
+		c.steamApps008 = vtableCall(sc, scGetISteamApps, uintptr(user), uintptr(pipe), sa8Name)
+		sa8Free()
+	}
+
 	return nil
 }
 
@@ -160,6 +184,8 @@ func (c *Client) Disconnect() {
 		vtableCall(c.steamClient, scReleaseSteamPipe, uintptr(c.pipe))
 		c.pipe = 0
 	}
+	c.steamApps008 = 0
+	c.steamApps001 = 0
 	c.steamUserStats = 0
 	c.steamUser = 0
 	c.steamClient = 0
@@ -371,4 +397,39 @@ func (c *Client) ResetAllStats(achievementsToo bool) error {
 		return fmt.Errorf("ResetAllStats failed")
 	}
 	return nil
+}
+
+// IsSubscribedApp checks whether the currently logged-in Steam account owns/is subscribed to appID.
+func (c *Client) IsSubscribedApp(appID uint32) bool {
+	if c.steamApps008 == 0 {
+		return false
+	}
+	return byte(vtableCall(c.steamApps008, sa008IsSubscribedApp, uintptr(appID))) != 0
+}
+
+// GetAppName retrieves the official app name from the local Steam client cache via ISteamApps001::GetAppData.
+func (c *Client) GetAppName(appID uint32) string {
+	if c.steamApps001 == 0 {
+		return ""
+	}
+	keyPtr, free, err := goStringToC("name")
+	if err != nil {
+		return ""
+	}
+	defer free()
+
+	const bufLen = 1024
+	buf := make([]byte, bufLen)
+	ret := vtableCall(
+		c.steamApps001,
+		sa001GetAppData,
+		uintptr(appID),
+		keyPtr,
+		uintptr(unsafe.Pointer(&buf[0])),
+		uintptr(bufLen),
+	)
+	if int32(ret) == 0 {
+		return ""
+	}
+	return cStringToGo(uintptr(unsafe.Pointer(&buf[0])))
 }

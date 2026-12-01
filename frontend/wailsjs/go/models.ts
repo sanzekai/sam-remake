@@ -55,6 +55,7 @@ export namespace library {
 	export class Game {
 	    appId: number;
 	    name: string;
+	    isInstalled: boolean;
 	    installDir: string;
 	    libraryDir: string;
 	    headerUrl: string;
@@ -67,6 +68,7 @@ export namespace library {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.appId = source["appId"];
 	        this.name = source["name"];
+	        this.isInstalled = source["isInstalled"];
 	        this.installDir = source["installDir"];
 	        this.libraryDir = source["libraryDir"];
 	        this.headerUrl = source["headerUrl"];

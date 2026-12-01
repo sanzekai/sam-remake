@@ -85,6 +85,47 @@ func (s *SAMService) GetInstalledGames() ([]library.Game, error) {
 	return library.DiscoverInstalledGames(steamPath)
 }
 
+// GetLibraryGames returns all owned Steam games (both installed and uninstalled).
+func (s *SAMService) GetLibraryGames() ([]library.Game, error) {
+	steamPath, err := steam.GetSteamInstallPath()
+	if err != nil {
+		return nil, err
+	}
+
+	var checker library.SteamAppsChecker
+	client := &steam.Client{}
+	if err := client.Connect(0); err == nil {
+		defer client.Disconnect()
+		checker = client
+	}
+
+	return library.DiscoverOwnedGames(steamPath, checker)
+}
+
+// ResolveCustomAppID verifies ownership of an arbitrary AppID and resolves its metadata.
+func (s *SAMService) ResolveCustomAppID(appID uint32) (library.Game, error) {
+	installed := false
+	if steamPath, err := steam.GetSteamInstallPath(); err == nil {
+		if games, err := library.DiscoverInstalledGames(steamPath); err == nil {
+			for _, g := range games {
+				if g.AppID == appID {
+					installed = true
+					break
+				}
+			}
+		}
+	}
+
+	var checker library.SteamAppsChecker
+	client := &steam.Client{}
+	if err := client.Connect(0); err == nil {
+		defer client.Disconnect()
+		checker = client
+	}
+
+	return library.ResolveCustomAppID(appID, checker, installed)
+}
+
 // ConnectGame disconnects any active session, connects to the given AppID, and returns achievements & stats.
 func (s *SAMService) ConnectGame(appID uint32) (*GameSessionData, error) {
 	s.mu.Lock()

@@ -68,6 +68,16 @@ func (a *App) GetInstalledGames() ([]library.Game, error) {
 	return a.sam.GetInstalledGames()
 }
 
+// GetLibraryGames returns all owned Steam games (installed and uninstalled).
+func (a *App) GetLibraryGames() ([]library.Game, error) {
+	return a.sam.GetLibraryGames()
+}
+
+// ResolveCustomAppID verifies ownership of an arbitrary AppID and resolves its metadata.
+func (a *App) ResolveCustomAppID(appID uint32) (library.Game, error) {
+	return a.sam.ResolveCustomAppID(appID)
+}
+
 // ConnectGame connects to a Steam AppID and loads achievements and stats.
 func (a *App) ConnectGame(appID uint32) (*service.GameSessionData, error) {
 	return a.sam.ConnectGame(appID)

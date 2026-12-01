@@ -28,6 +28,8 @@ export function GetActiveSession():Promise<service.ActiveSession>;
 
 export function GetInstalledGames():Promise<Array<library.Game>>;
 
+export function GetLibraryGames():Promise<Array<library.Game>>;
+
 export function GetQueueState():Promise<scheduler.QueueSnapshot>;
 
 export function PauseQueue():Promise<void>;
@@ -41,6 +43,8 @@ export function ReorderQueue(arg1:Array<string>):Promise<void>;
 export function RequestQuit():Promise<void>;
 
 export function ResetAllStats(arg1:number,arg2:boolean):Promise<void>;
+
+export function ResolveCustomAppID(arg1:number):Promise<library.Game>;
 
 export function StartIdleGame(arg1:number):Promise<void>;
 

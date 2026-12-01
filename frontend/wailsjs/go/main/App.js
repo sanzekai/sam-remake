@@ -46,6 +46,10 @@ export function GetInstalledGames() {
   return window['go']['main']['App']['GetInstalledGames']();
 }
 
+export function GetLibraryGames() {
+  return window['go']['main']['App']['GetLibraryGames']();
+}
+
 export function GetQueueState() {
   return window['go']['main']['App']['GetQueueState']();
 }
@@ -72,6 +76,10 @@ export function RequestQuit() {
 
 export function ResetAllStats(arg1, arg2) {
   return window['go']['main']['App']['ResetAllStats'](arg1, arg2);
+}
+
+export function ResolveCustomAppID(arg1) {
+  return window['go']['main']['App']['ResolveCustomAppID'](arg1);
 }
 
 export function StartIdleGame(arg1) {

@@ -11,13 +11,14 @@ import (
 	"strings"
 )
 
-// Game represents a Steam game discovered from local ACF manifests.
+// Game represents a Steam game discovered from local ACF manifests or Steam library.
 type Game struct {
-	AppID      uint32 `json:"appId"`
-	Name       string `json:"name"`
-	InstallDir string `json:"installDir"`
-	LibraryDir string `json:"libraryDir"`
-	HeaderURL  string `json:"headerUrl"`
+	AppID       uint32 `json:"appId"`
+	Name        string `json:"name"`
+	IsInstalled bool   `json:"isInstalled"`
+	InstallDir  string `json:"installDir"`
+	LibraryDir  string `json:"libraryDir"`
+	HeaderURL   string `json:"headerUrl"`
 }
 
 // InstalledGame is an alias for Game kept for compatibility.
@@ -103,7 +104,8 @@ func parseAppManifest(acfPath string, libPath string) (InstalledGame, error) {
 	defer f.Close()
 
 	game := Game{
-		LibraryDir: libPath,
+		IsInstalled: true,
+		LibraryDir:  libPath,
 	}
 	scanner := bufio.NewScanner(f)
 	for scanner.Scan() {

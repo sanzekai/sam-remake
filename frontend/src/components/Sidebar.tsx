@@ -11,6 +11,7 @@ interface SidebarProps {
   loadingAppId: number | null;
   onSelectHome: () => void;
   onSelectGame: (appId: number, name?: string) => void;
+  onOpenCustomAppId: (appId: number) => void;
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({
@@ -22,9 +23,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
   loadingAppId,
   onSelectHome,
   onSelectGame,
+  onOpenCustomAppId,
 }) => {
   const [query, setQuery] = useState("");
   const [filterMode, setFilterMode] = useState<"all" | "favorites">("all");
+  const [installFilter, setInstallFilter] = useState<"all" | "installed" | "uninstalled">("all");
 
   const trimmed = query.trim();
   const isNumericQuery = /^\d+$/.test(trimmed);
@@ -32,6 +35,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
   const filteredGames = games.filter((g) => {
     if (filterMode === "favorites" && !favorites.has(g.appId)) {
+      return false;
+    }
+    if (installFilter === "installed" && !g.isInstalled) {
+      return false;
+    }
+    if (installFilter === "uninstalled" && g.isInstalled) {
       return false;
     }
     if (!trimmed) return true;
@@ -82,7 +91,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === "Enter" && parsedAppId > 0) {
-                onSelectGame(parsedAppId);
+                onOpenCustomAppId(parsedAppId);
               }
             }}
             placeholder="Search game or AppID..."
@@ -90,12 +99,35 @@ export const Sidebar: React.FC<SidebarProps> = ({
           />
         </div>
 
+        {/* Status Filter Tabs */}
+        <div className="grid grid-cols-3 gap-1 bg-[#101216] p-0.5 rounded border border-[#2a475e]/50">
+          {(
+            [
+              { key: "all", label: "All Owned" },
+              { key: "installed", label: "Installed" },
+              { key: "uninstalled", label: "Uninstalled" },
+            ] as const
+          ).map((tab) => (
+            <button
+              key={tab.key}
+              onClick={() => setInstallFilter(tab.key)}
+              className={`py-1 px-1.5 rounded text-[10px] font-semibold transition cursor-pointer ${
+                installFilter === tab.key
+                  ? "bg-[#2a475e] text-white"
+                  : "text-[#8f98a0] hover:text-white"
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+
         {isNumericQuery && parsedAppId > 0 && (
           <button
-            onClick={() => onSelectGame(parsedAppId)}
-            className="w-full flex items-center justify-between px-2.5 py-1.5 rounded bg-[#1a9fff]/15 hover:bg-[#1a9fff]/25 border border-[#1a9fff]/40 text-[#66c0f4] text-xs font-medium transition"
+            onClick={() => onOpenCustomAppId(parsedAppId)}
+            className="w-full flex items-center justify-between px-2.5 py-1.5 rounded bg-[#1a9fff]/15 hover:bg-[#1a9fff]/25 border border-[#1a9fff]/40 text-[#66c0f4] text-xs font-medium transition cursor-pointer"
           >
-            <span>Load AppID {parsedAppId}</span>
+            <span>Open AppID: {parsedAppId}</span>
             <ArrowRight className="w-3.5 h-3.5" />
           </button>
         )}
@@ -128,7 +160,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
       {/* Vertical Game List */}
       <div className="flex-1 overflow-y-auto py-1.5 px-1.5 space-y-0.5">
         <div className="px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-[#67707b]">
-          Installed ({filteredGames.length})
+          {installFilter === "all"
+            ? "All Owned"
+            : installFilter === "installed"
+            ? "Installed"
+            : "Uninstalled"}{" "}
+          ({filteredGames.length})
         </div>
         {filteredGames.length === 0 ? (
           <div className="px-3 py-6 text-center text-xs text-[#67707b]">
@@ -165,6 +202,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   <Gamepad2 className="w-3 h-3 text-[#67707b] hidden" />
                 </div>
                 <span className="flex-1 text-xs truncate font-medium">{game.name}</span>
+                {!game.isInstalled && (
+                  <span className="px-1 py-0.5 rounded bg-[#212631] text-[#8f98a0] text-[9px] font-medium shrink-0">
+                    Not Installed
+                  </span>
+                )}
                 {isLoading && (
                   <span className="w-2 h-2 rounded-full bg-[#66c0f4] animate-ping shrink-0" />
                 )}
