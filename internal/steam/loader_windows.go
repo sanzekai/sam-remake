@@ -22,6 +22,8 @@ type nativeLoader struct {
 func loadSteamClient(installPath string, appID uint32) (*nativeLoader, error) {
 	if appID != 0 {
 		_ = os.Setenv("SteamAppId", strconv.FormatUint(uint64(appID), 10))
+	} else {
+		_ = os.Unsetenv("SteamAppId")
 	}
 
 	// Ensure Steam install directory and its bin folder are in PATH so dependent DLLs resolve.
@@ -88,6 +90,13 @@ func (l *nativeLoader) BGetCallback(pipe int32, msg *CallbackMessage) bool {
 
 func (l *nativeLoader) FreeLastCallback(pipe int32) {
 	_, _, _ = l.freeLastCallback.Call(uintptr(pipe))
+}
+
+func (l *nativeLoader) Unload() {
+	if l != nil && l.dll != nil {
+		_ = syscall.FreeLibrary(syscall.Handle(l.dll.Handle()))
+		l.dll = nil
+	}
 }
 
 // vtableCall invokes a C++ virtual method on obj at the given vtable index.

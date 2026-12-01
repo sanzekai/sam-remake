@@ -128,6 +128,13 @@ func (l *nativeLoader) FreeLastCallback(pipe int32) {
 	C.call_free_last_callback(l.freeLastCallback, C.int(pipe))
 }
 
+func (l *nativeLoader) Unload() {
+	if l != nil && l.handle != nil {
+		C.dlclose(l.handle)
+		l.handle = nil
+	}
+}
+
 func vtableCall(obj uintptr, index int, args ...uintptr) uintptr {
 	var a [4]uintptr
 	for i := 0; i < len(args) && i < 4; i++ {

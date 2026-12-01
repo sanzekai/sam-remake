@@ -85,11 +85,14 @@ func (s *SAMService) GetInstalledGames() ([]library.Game, error) {
 	return library.DiscoverInstalledGames(steamPath)
 }
 
-// GetLibraryGames returns all owned Steam games (both installed and uninstalled).
-func (s *SAMService) GetLibraryGames() ([]library.Game, error) {
-	steamPath, err := steam.GetSteamInstallPath()
-	if err != nil {
-		return nil, err
+func (s *SAMService) withSteamAppsChecker(fn func(library.SteamAppsChecker)) {
+	s.mu.Lock()
+	activeClient := s.client
+	s.mu.Unlock()
+
+	if activeClient != nil {
+		fn(activeClient)
+		return
 	}
 
 	var checker library.SteamAppsChecker
@@ -98,8 +101,22 @@ func (s *SAMService) GetLibraryGames() ([]library.Game, error) {
 		defer client.Disconnect()
 		checker = client
 	}
+	fn(checker)
+}
 
-	return library.DiscoverOwnedGames(steamPath, checker)
+// GetLibraryGames returns all owned Steam games (both installed and uninstalled).
+func (s *SAMService) GetLibraryGames() ([]library.Game, error) {
+	steamPath, err := steam.GetSteamInstallPath()
+	if err != nil {
+		return nil, err
+	}
+
+	var games []library.Game
+	var discoverErr error
+	s.withSteamAppsChecker(func(checker library.SteamAppsChecker) {
+		games, discoverErr = library.DiscoverOwnedGames(steamPath, checker)
+	})
+	return games, discoverErr
 }
 
 // ResolveCustomAppID verifies ownership of an arbitrary AppID and resolves its metadata.
@@ -116,14 +133,12 @@ func (s *SAMService) ResolveCustomAppID(appID uint32) (library.Game, error) {
 		}
 	}
 
-	var checker library.SteamAppsChecker
-	client := &steam.Client{}
-	if err := client.Connect(0); err == nil {
-		defer client.Disconnect()
-		checker = client
-	}
-
-	return library.ResolveCustomAppID(appID, checker, installed)
+	var resolved library.Game
+	var resolveErr error
+	s.withSteamAppsChecker(func(checker library.SteamAppsChecker) {
+		resolved, resolveErr = library.ResolveCustomAppID(appID, checker, installed)
+	})
+	return resolved, resolveErr
 }
 
 // ConnectGame disconnects any active session, connects to the given AppID, and returns achievements & stats.

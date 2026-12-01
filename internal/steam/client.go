@@ -189,6 +189,11 @@ func (c *Client) Disconnect() {
 	c.steamUserStats = 0
 	c.steamUser = 0
 	c.steamClient = 0
+	if c.loader != nil {
+		c.loader.Unload()
+		c.loader = nil
+	}
+	c.appID = 0
 }
 
 // getSteamID retrieves the current user's 64-bit SteamID.

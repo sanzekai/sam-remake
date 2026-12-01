@@ -2,8 +2,8 @@ package library
 
 import (
 	"encoding/json"
+	"encoding/xml"
 	"fmt"
-	"io"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -14,7 +14,7 @@ import (
 )
 
 const (
-	steamAppListURL    = "https://api.steampowered.com/ISteamApps/GetAppList/v2/"
+	samGamesXMLURL     = "https://gib.me/sam/games.xml"
 	steamAppDetailsURL = "https://store.steampowered.com/api/appdetails?appids=%d"
 	appListCacheTTL    = 24 * time.Hour
 )
@@ -25,19 +25,20 @@ type SteamAppsChecker interface {
 	GetAppName(appID uint32) string
 }
 
-type appListResponse struct {
-	AppList struct {
-		Apps []appListEntry `json:"apps"`
-	} `json:"applist"`
+type gamesXML struct {
+	Games []struct {
+		Type  string `xml:"type,attr"`
+		AppID uint32 `xml:",chardata"`
+	} `xml:"game"`
 }
 
 type appListEntry struct {
 	AppID uint32 `json:"appid"`
-	Name  string `json:"name"`
+	Name  string `json:"name,omitempty"`
 }
 
 // DiscoverOwnedGames merges locally installed games with owned uninstalled games
-// discovered from the cached Steam AppList filtered by ISteamApps::IsSubscribedApp.
+// discovered from the cached SAM games list filtered by ISteamApps::IsSubscribedApp.
 func DiscoverOwnedGames(steamInstallPath string, checker SteamAppsChecker) ([]Game, error) {
 	installed, err := DiscoverInstalledGames(steamInstallPath)
 	if err != nil {
@@ -67,7 +68,7 @@ func DiscoverOwnedGames(steamInstallPath string, checker SteamAppsChecker) ([]Ga
 			seen[entry.AppID] = true
 			name := strings.TrimSpace(entry.Name)
 			if name == "" {
-				name = checker.GetAppName(entry.AppID)
+				name = strings.TrimSpace(checker.GetAppName(entry.AppID))
 			}
 			if name == "" {
 				name = fmt.Sprintf("App %d", entry.AppID)
@@ -121,23 +122,23 @@ func loadAppList() ([]appListEntry, error) {
 	if err == nil {
 		if info, statErr := os.Stat(cachePath); statErr == nil && time.Since(info.ModTime()) < appListCacheTTL {
 			if data, readErr := os.ReadFile(cachePath); readErr == nil {
-				var cached appListResponse
-				if jsonErr := json.Unmarshal(data, &cached); jsonErr == nil && len(cached.AppList.Apps) > 0 {
-					return cached.AppList.Apps, nil
+				var cached []appListEntry
+				if jsonErr := json.Unmarshal(data, &cached); jsonErr == nil && len(cached) > 0 {
+					return cached, nil
 				}
 			}
 		}
 	}
 
 	client := &http.Client{Timeout: 20 * time.Second}
-	resp, err := client.Get(steamAppListURL)
+	resp, err := client.Get(samGamesXMLURL)
 	if err != nil {
 		// Fall back to stale cache if network fails.
 		if cachePath != "" {
 			if data, readErr := os.ReadFile(cachePath); readErr == nil {
-				var cached appListResponse
-				if jsonErr := json.Unmarshal(data, &cached); jsonErr == nil && len(cached.AppList.Apps) > 0 {
-					return cached.AppList.Apps, nil
+				var cached []appListEntry
+				if jsonErr := json.Unmarshal(data, &cached); jsonErr == nil && len(cached) > 0 {
+					return cached, nil
 				}
 			}
 		}
@@ -146,25 +147,29 @@ func loadAppList() ([]appListEntry, error) {
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("GetAppList returned HTTP %d", resp.StatusCode)
+		return nil, fmt.Errorf("games.xml returned HTTP %d", resp.StatusCode)
 	}
 
-	body, err := io.ReadAll(resp.Body)
-	if err != nil {
+	var parsed gamesXML
+	if err := xml.NewDecoder(resp.Body).Decode(&parsed); err != nil {
 		return nil, err
 	}
 
-	var parsed appListResponse
-	if err := json.Unmarshal(body, &parsed); err != nil {
-		return nil, err
+	entries := make([]appListEntry, 0, len(parsed.Games))
+	for _, g := range parsed.Games {
+		if g.AppID != 0 {
+			entries = append(entries, appListEntry{AppID: g.AppID})
+		}
 	}
 
-	if cachePath != "" && len(parsed.AppList.Apps) > 0 {
-		_ = os.MkdirAll(filepath.Dir(cachePath), 0o755)
-		_ = os.WriteFile(cachePath, body, 0o644)
+	if cachePath != "" && len(entries) > 0 {
+		if encoded, err := json.Marshal(entries); err == nil {
+			_ = os.MkdirAll(filepath.Dir(cachePath), 0o755)
+			_ = os.WriteFile(cachePath, encoded, 0o644)
+		}
 	}
 
-	return parsed.AppList.Apps, nil
+	return entries, nil
 }
 
 func appListCachePath() (string, error) {
