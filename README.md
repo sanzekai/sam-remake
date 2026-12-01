@@ -1,19 +1,38 @@
-# README
+<p align="center">
+  <img src="build/appicon.png" alt="SAM Remake Logo" width="140" />
+</p>
 
-## About
+<h1 align="center">SAM Remake</h1>
 
-This is the official Wails React-TS template.
+<p align="center">
+  A lightweight, modern desktop re-implementation of Steam Achievement Manager built with <strong>Go</strong>, <strong>React</strong>, and <strong>Wails</strong>.
+</p>
 
-You can configure the project by editing `wails.json`. More information about the project settings can be found
-here: https://wails.io/docs/reference/project-config
+---
 
-## Live Development
+## Features
 
-To run in live development mode, run `wails dev` in the project directory. This will run a Vite development
-server that will provide very fast hot reload of your frontend changes. If you want to develop in a browser
-and have access to your Go methods, there is also a dev server that runs on http://localhost:34115. Connect
-to this in your browser, and you can call your Go code from devtools.
+- **Direct `steamclient64.dll` Bridge:** Communicates directly with the local Steam client IPC pipe without relying on `steam_api64.dll` constraints.
+- **Full Library Support (Installed & Uninstalled):** Automatically discovers owned games via `ISteamApps` (`BIsSubscribedApp` & `GetAppData`) and supports direct `AppID` lookup for uninstalled, playtest, or delisted titles.
+- **Achievement Management:** View, filter, lock, unlock, and commit achievement/stat changes cleanly in real time.
+- **Modern Dark UI:** Built with React and Tailwind CSS featuring a custom startup animation and Steam-inspired dark slate palette.
 
-## Building
+## Prerequisites
 
-To build a redistributable, production mode package, use `wails build`.
+- **OS:** Windows 10/11 (x64) with Steam Desktop Client running
+- **Go:** 1.22+
+- **Node.js:** 18+
+- **Wails CLI:** v2 (`go install github.com/wailsapp/wails/v2/cmd/wails@latest`)
+
+## Quick Start
+
+```bash
+# Clone the repository
+git clone [https://github.com/sanzekai/sam-remake.git](https://github.com/sanzekai/sam-remake.git)
+cd sam-remake
+
+# Run in development mode
+wails dev
+
+# Build standalone Windows executable
+wails build -clean
