@@ -20,12 +20,15 @@ import {
   Unlock,
   AlertTriangle,
 } from "lucide-react";
-import { scheduler, steam } from "../../wailsjs/go/models";
+import { library, scheduler, steam } from "../../wailsjs/go/models";
 import { SmartQueuePanel } from "./SmartQueuePanel";
+import { IdlerModal } from "./IdlerModal";
+import { SnapshotModal } from "./SnapshotModal";
 
 interface GameWorkspaceProps {
   appId: number;
   gameName: string;
+  games: library.Game[];
   achievements: steam.Achievement[];
   stats: steam.StatDefinition[];
   pendingAch: Record<string, boolean>;
@@ -46,11 +49,13 @@ interface GameWorkspaceProps {
   onClearQueue: () => Promise<void>;
   onReorderQueue: (orderedIds: string[]) => Promise<void>;
   onRemoveQueueItem: (id: string) => Promise<void>;
+  onRefreshGame: () => Promise<void>;
 }
 
 export const GameWorkspace: React.FC<GameWorkspaceProps> = ({
   appId,
   gameName,
+  games,
   achievements,
   stats,
   pendingAch,
@@ -71,6 +76,7 @@ export const GameWorkspace: React.FC<GameWorkspaceProps> = ({
   onClearQueue,
   onReorderQueue,
   onRemoveQueueItem,
+  onRefreshGame,
 }) => {
   const [mainTab, setMainTab] = useState<"manual" | "queue">("manual");
   const [manualSubTab, setManualSubTab] = useState<"achievements" | "stats">("achievements");
@@ -601,52 +607,23 @@ export const GameWorkspace: React.FC<GameWorkspaceProps> = ({
         </div>
       )}
 
-      {/* Playtime Idler Placeholder Modal */}
+      {/* Multi-Game Headless Idler Modal */}
       {showIdlerModal && (
-        <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-50 p-4">
-          <div className="bg-[#16202d] border border-[#2a475e] rounded-lg max-w-sm w-full p-5 space-y-3 shadow-2xl">
-            <h3 className="text-base font-bold text-white flex items-center gap-2">
-              <Play className="w-4 h-4 text-[#66c0f4]" />
-              Multi-Game Headless Idler
-            </h3>
-            <p className="text-xs text-[#8f98a0] leading-relaxed">
-              Headless multi-game playtime idling will be implemented in{" "}
-              <span className="text-[#66c0f4] font-semibold">Sprint 4</span>.
-            </p>
-            <div className="flex justify-end pt-1">
-              <button
-                onClick={() => setShowIdlerModal(false)}
-                className="px-3.5 py-1.5 rounded bg-[#2a475e] text-xs font-semibold text-white cursor-pointer"
-              >
-                Close
-              </button>
-            </div>
-          </div>
-        </div>
+        <IdlerModal
+          games={games}
+          currentAppId={appId}
+          onClose={() => setShowIdlerModal(false)}
+        />
       )}
 
-      {/* Backup/Snapshot Placeholder Modal */}
+      {/* Backup/Snapshot Modal */}
       {showBackupNotice && (
-        <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-50 p-4">
-          <div className="bg-[#16202d] border border-[#2a475e] rounded-lg max-w-sm w-full p-5 space-y-3 shadow-2xl">
-            <h3 className="text-base font-bold text-white flex items-center gap-2">
-              <Archive className="w-4 h-4 text-[#66c0f4]" />
-              Snapshot Backup & Restore
-            </h3>
-            <p className="text-xs text-[#8f98a0] leading-relaxed">
-              JSON Snapshot export & restore will be implemented in{" "}
-              <span className="text-[#66c0f4] font-semibold">Sprint 4</span>.
-            </p>
-            <div className="flex justify-end pt-1">
-              <button
-                onClick={() => setShowBackupNotice(false)}
-                className="px-3.5 py-1.5 rounded bg-[#2a475e] text-xs font-semibold text-white cursor-pointer"
-              >
-                Close
-              </button>
-            </div>
-          </div>
-        </div>
+        <SnapshotModal
+          appId={appId}
+          gameName={gameName}
+          onClose={() => setShowBackupNotice(false)}
+          onRestored={onRefreshGame}
+        />
       )}
     </div>
   );

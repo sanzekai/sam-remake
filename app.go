@@ -2,17 +2,22 @@ package main
 
 import (
 	"context"
+	"sync/atomic"
 
 	"github.com/wailsapp/wails/v2/pkg/runtime"
+	"sam-remake/internal/backup"
+	"sam-remake/internal/idler"
 	"sam-remake/internal/library"
+	"sam-remake/internal/power"
 	"sam-remake/internal/scheduler"
 	"sam-remake/internal/service"
 )
 
 // App struct exposes backend methods to the Wails frontend.
 type App struct {
-	ctx context.Context
-	sam *service.SAMService
+	ctx       context.Context
+	sam       *service.SAMService
+	forceQuit atomic.Bool
 }
 
 // NewApp creates a new App application struct.
@@ -28,11 +33,34 @@ func NewApp() *App {
 
 func (a *App) startup(ctx context.Context) {
 	a.ctx = ctx
+	startSystemTray(a)
+}
+
+func (a *App) beforeClose(ctx context.Context) bool {
+	if a.forceQuit.Load() {
+		return false
+	}
+	queueActive, idlerCount := a.sam.HasActiveBackgroundTasks()
+	if queueActive || idlerCount > 0 {
+		runtime.WindowHide(ctx)
+		return true
+	}
+	return false
 }
 
 func (a *App) shutdown(ctx context.Context) {
 	_ = a.sam.PauseQueue()
+	_ = a.sam.StopAllIdle()
 	_ = a.sam.DisconnectGame()
+	power.SetPreventSleep(false)
+}
+
+// RequestQuit forces the application to close even if background tasks are running.
+func (a *App) RequestQuit() {
+	a.forceQuit.Store(true)
+	if a.ctx != nil {
+		runtime.Quit(a.ctx)
+	}
 }
 
 // GetInstalledGames returns locally installed Steam games.
@@ -98,4 +126,39 @@ func (a *App) RemoveQueueItem(id string) error {
 // GetQueueState returns the current Smart Queue snapshot.
 func (a *App) GetQueueState() (*scheduler.QueueSnapshot, error) {
 	return a.sam.GetQueueState()
+}
+
+// StartIdleGame starts a headless idle sub-process for the given AppID.
+func (a *App) StartIdleGame(appID uint32) error {
+	return a.sam.StartIdleGame(appID)
+}
+
+// StopIdleGame stops the headless idle sub-process for the given AppID.
+func (a *App) StopIdleGame(appID uint32) error {
+	return a.sam.StopIdleGame(appID)
+}
+
+// StopAllIdle stops all running headless idle sub-processes.
+func (a *App) StopAllIdle() error {
+	return a.sam.StopAllIdle()
+}
+
+// GetActiveIdlers returns all currently active idle sessions.
+func (a *App) GetActiveIdlers() ([]idler.IdlerSession, error) {
+	return a.sam.GetActiveIdlers()
+}
+
+// ExportGameSnapshot exports the active game's achievements and stats to a JSON file.
+func (a *App) ExportGameSnapshot(appID uint32, gameName string) (string, error) {
+	return a.sam.ExportGameSnapshot(a.ctx, appID, gameName)
+}
+
+// PreviewRestoreSnapshot opens a backup JSON file and previews differences against Steam.
+func (a *App) PreviewRestoreSnapshot(appID uint32) (*backup.RestorePreview, error) {
+	return a.sam.PreviewRestoreSnapshot(a.ctx, appID)
+}
+
+// ApplyRestoreSnapshot applies the selected backup JSON file to Steam.
+func (a *App) ApplyRestoreSnapshot(appID uint32, filePath string) error {
+	return a.sam.ApplyRestoreSnapshot(appID, filePath)
 }

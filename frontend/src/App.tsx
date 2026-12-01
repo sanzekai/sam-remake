@@ -383,6 +383,7 @@ function App() {
             <GameWorkspace
               appId={selectedAppId}
               gameName={selectedGameName}
+              games={games}
               achievements={achievements}
               stats={stats}
               pendingAch={pendingAch}
@@ -403,6 +404,11 @@ function App() {
               onClearQueue={handleClearQueue}
               onReorderQueue={handleReorderQueue}
               onRemoveQueueItem={handleRemoveQueueItem}
+              onRefreshGame={async () => {
+                if (selectedAppId) {
+                  await handleSelectGame(selectedAppId, selectedGameName);
+                }
+              }}
             />
           )}
         </main>

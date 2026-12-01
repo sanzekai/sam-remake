@@ -9,5 +9,12 @@
   "author": {
     "name": "sanzekai",
     "email": "tiancraft51@gmail.com"
+  },
+  "info": {
+    "companyName": "sanzekai",
+    "productName": "SAM Remake",
+    "productVersion": "1.0.0",
+    "copyright": "Copyright © 2026 sanzekai",
+    "comments": "Modern Cross-Platform Steam Achievement Manager"
   }
 }

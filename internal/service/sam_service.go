@@ -1,11 +1,16 @@
 package service
 
 import (
+	"context"
 	"fmt"
 	"sync"
 	"time"
 
+	"github.com/wailsapp/wails/v2/pkg/runtime"
+	"sam-remake/internal/backup"
+	"sam-remake/internal/idler"
 	"sam-remake/internal/library"
+	"sam-remake/internal/power"
 	"sam-remake/internal/scheduler"
 	"sam-remake/internal/steam"
 )
@@ -37,17 +42,31 @@ type SAMService struct {
 	client       *steam.Client
 	currentAppID uint32
 	achievements []steam.Achievement
+	stats        []steam.StatDefinition
 	scheduler    *scheduler.Scheduler
+	idler        *idler.Manager
 }
 
 // NewSAMService creates a new SAMService instance.
 func NewSAMService(emit scheduler.EventEmitter) *SAMService {
-	svc := &SAMService{}
-	sched, err := scheduler.NewScheduler(svc, emit)
+	svc := &SAMService{
+		idler: idler.NewManager(),
+	}
+	sched, err := scheduler.NewScheduler(svc, func(snap scheduler.QueueSnapshot) {
+		svc.updateSleepGuard(snap.Running)
+		if emit != nil {
+			emit(snap)
+		}
+	})
 	if err == nil {
 		svc.scheduler = sched
 	}
 	return svc
+}
+
+func (s *SAMService) updateSleepGuard(queueRunning bool) {
+	idlerActive := s.idler != nil && s.idler.ActiveCount() > 0
+	power.SetPreventSleep(queueRunning || idlerActive)
 }
 
 // GetInstalledGames returns all locally installed Steam games from libraryfolders.vdf.
@@ -134,6 +153,7 @@ func (s *SAMService) ConnectGame(appID uint32) (*GameSessionData, error) {
 	s.client = client
 	s.currentAppID = appID
 	s.achievements = achievements
+	s.stats = stats
 
 	return &GameSessionData{
 		AppID:        appID,
@@ -326,4 +346,159 @@ func (s *SAMService) GetQueueState() (*scheduler.QueueSnapshot, error) {
 	}
 	snap := s.scheduler.GetState()
 	return &snap, nil
+}
+
+// StartIdleGame starts a headless idle worker for the given AppID.
+func (s *SAMService) StartIdleGame(appID uint32) error {
+	if err := s.idler.StartIdleGame(appID); err != nil {
+		return err
+	}
+	queueRunning := s.scheduler != nil && s.scheduler.GetState().Running
+	s.updateSleepGuard(queueRunning)
+	return nil
+}
+
+// StopIdleGame stops the headless idle worker for the given AppID.
+func (s *SAMService) StopIdleGame(appID uint32) error {
+	if err := s.idler.StopIdleGame(appID); err != nil {
+		return err
+	}
+	queueRunning := s.scheduler != nil && s.scheduler.GetState().Running
+	s.updateSleepGuard(queueRunning)
+	return nil
+}
+
+// StopAllIdle stops all running headless idle workers.
+func (s *SAMService) StopAllIdle() error {
+	if err := s.idler.StopAllIdle(); err != nil {
+		return err
+	}
+	queueRunning := s.scheduler != nil && s.scheduler.GetState().Running
+	s.updateSleepGuard(queueRunning)
+	return nil
+}
+
+// GetActiveIdlers returns all currently active idle sessions.
+func (s *SAMService) GetActiveIdlers() ([]idler.IdlerSession, error) {
+	return s.idler.GetActiveIdlers(), nil
+}
+
+// HasActiveBackgroundTasks reports whether the Smart Queue or any Idler is currently active.
+func (s *SAMService) HasActiveBackgroundTasks() (bool, int) {
+	queueRunning := s.scheduler != nil && s.scheduler.GetState().Running
+	idlerCount := 0
+	if s.idler != nil {
+		idlerCount = s.idler.ActiveCount()
+	}
+	return queueRunning, idlerCount
+}
+
+// ExportGameSnapshot opens a SaveFileDialog and exports current achievements and stats to JSON.
+func (s *SAMService) ExportGameSnapshot(ctx context.Context, appID uint32, gameName string) (string, error) {
+	s.mu.Lock()
+	if s.client == nil || s.currentAppID != appID {
+		s.mu.Unlock()
+		return "", fmt.Errorf("not connected to AppID %d", appID)
+	}
+	achCopy := append([]steam.Achievement(nil), s.achievements...)
+	statCopy := append([]steam.StatDefinition(nil), s.stats...)
+	s.mu.Unlock()
+
+	defaultName := fmt.Sprintf("sam-backup-%d.json", appID)
+	filePath, err := runtime.SaveFileDialog(ctx, runtime.SaveDialogOptions{
+		Title:           "Export Game Snapshot",
+		DefaultFilename: defaultName,
+		Filters: []runtime.FileFilter{
+			{DisplayName: "JSON Files (*.json)", Pattern: "*.json"},
+		},
+	})
+	if err != nil || filePath == "" {
+		return "", err
+	}
+
+	snap := backup.BuildSnapshot(appID, gameName, achCopy, statCopy)
+	if err := backup.SaveSnapshotToFile(filePath, snap); err != nil {
+		return "", err
+	}
+	return filePath, nil
+}
+
+// PreviewRestoreSnapshot opens an OpenFileDialog and computes the diff against the active game.
+func (s *SAMService) PreviewRestoreSnapshot(ctx context.Context, appID uint32) (*backup.RestorePreview, error) {
+	s.mu.Lock()
+	if s.client == nil || s.currentAppID != appID {
+		s.mu.Unlock()
+		return nil, fmt.Errorf("not connected to AppID %d", appID)
+	}
+	achCopy := append([]steam.Achievement(nil), s.achievements...)
+	statCopy := append([]steam.StatDefinition(nil), s.stats...)
+	s.mu.Unlock()
+
+	filePath, err := runtime.OpenFileDialog(ctx, runtime.OpenDialogOptions{
+		Title: "Select Snapshot Backup JSON",
+		Filters: []runtime.FileFilter{
+			{DisplayName: "JSON Files (*.json)", Pattern: "*.json"},
+		},
+	})
+	if err != nil || filePath == "" {
+		return nil, err
+	}
+
+	snap, err := backup.LoadSnapshotFromFile(filePath)
+	if err != nil {
+		return nil, err
+	}
+	if snap.AppID != appID {
+		return nil, fmt.Errorf("snapshot is for AppID %d, but current game is AppID %d", snap.AppID, appID)
+	}
+
+	return backup.DiffSnapshot(filePath, snap, achCopy, statCopy), nil
+}
+
+// ApplyRestoreSnapshot applies a previously previewed snapshot JSON file to Steam.
+func (s *SAMService) ApplyRestoreSnapshot(appID uint32, filePath string) error {
+	snap, err := backup.LoadSnapshotFromFile(filePath)
+	if err != nil {
+		return err
+	}
+	if snap.AppID != appID {
+		return fmt.Errorf("snapshot AppID %d mismatch", snap.AppID)
+	}
+
+	s.mu.Lock()
+	if s.client == nil || s.currentAppID != appID {
+		s.mu.Unlock()
+		return fmt.Errorf("not connected to AppID %d", appID)
+	}
+	curAchMap := make(map[string]bool, len(s.achievements))
+	for _, a := range s.achievements {
+		curAchMap[a.ID] = a.IsUnlocked
+	}
+	curStatMap := make(map[string]steam.StatDefinition, len(s.stats))
+	for _, st := range s.stats {
+		curStatMap[st.ID] = st
+	}
+	s.mu.Unlock()
+
+	var achChanges []AchievementChange
+	for _, b := range snap.Achievements {
+		if cur, ok := curAchMap[b.ID]; ok && cur != b.Unlocked {
+			achChanges = append(achChanges, AchievementChange{ID: b.ID, Unlock: b.Unlocked})
+		}
+	}
+
+	var statChanges []StatChange
+	for _, b := range snap.Stats {
+		cur, ok := curStatMap[b.ID]
+		if !ok {
+			continue
+		}
+		if b.Type == "INT" && b.IntValue != cur.IntValue {
+			statChanges = append(statChanges, StatChange{ID: b.ID, Type: "INT", IntValue: b.IntValue})
+		} else if b.Type == "FLOAT" && b.FloatValue != cur.FloatValue {
+			statChanges = append(statChanges, StatChange{ID: b.ID, Type: "FLOAT", FloatValue: b.FloatValue})
+		}
+	}
+
+	return s.CommitChanges(appID, achChanges, statChanges)
 }

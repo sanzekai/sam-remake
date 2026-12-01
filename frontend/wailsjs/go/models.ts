@@ -1,3 +1,55 @@
+export namespace backup {
+	
+	export class RestorePreview {
+	    filePath: string;
+	    appId: number;
+	    exportedAt: string;
+	    toUnlock: number;
+	    toLock: number;
+	    statsToChange: number;
+	    totalDiffs: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new RestorePreview(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.filePath = source["filePath"];
+	        this.appId = source["appId"];
+	        this.exportedAt = source["exportedAt"];
+	        this.toUnlock = source["toUnlock"];
+	        this.toLock = source["toLock"];
+	        this.statsToChange = source["statsToChange"];
+	        this.totalDiffs = source["totalDiffs"];
+	    }
+	}
+
+}
+
+export namespace idler {
+	
+	export class IdlerSession {
+	    appId: number;
+	    startTime: number;
+	    durationSec: number;
+	    pid: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new IdlerSession(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.appId = source["appId"];
+	        this.startTime = source["startTime"];
+	        this.durationSec = source["durationSec"];
+	        this.pid = source["pid"];
+	    }
+	}
+
+}
+
 export namespace library {
 	
 	export class Game {
