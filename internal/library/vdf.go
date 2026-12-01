@@ -11,13 +11,17 @@ import (
 	"strings"
 )
 
-// InstalledGame represents a Steam game discovered from local ACF manifests.
-type InstalledGame struct {
-	AppID      uint32
-	Name       string
-	InstallDir string
-	LibraryDir string
+// Game represents a Steam game discovered from local ACF manifests.
+type Game struct {
+	AppID      uint32 `json:"appId"`
+	Name       string `json:"name"`
+	InstallDir string `json:"installDir"`
+	LibraryDir string `json:"libraryDir"`
+	HeaderURL  string `json:"headerUrl"`
 }
+
+// InstalledGame is an alias for Game kept for compatibility.
+type InstalledGame = Game
 
 var kvRegex = regexp.MustCompile(`^\s*"([^"]+)"\s+"([^"]*)"\s*$`)
 
@@ -98,7 +102,9 @@ func parseAppManifest(acfPath string, libPath string) (InstalledGame, error) {
 	}
 	defer f.Close()
 
-	game := InstalledGame{LibraryDir: libPath}
+	game := Game{
+		LibraryDir: libPath,
+	}
 	scanner := bufio.NewScanner(f)
 	for scanner.Scan() {
 		matches := kvRegex.FindStringSubmatch(scanner.Text())
@@ -110,6 +116,7 @@ func parseAppManifest(acfPath string, libPath string) (InstalledGame, error) {
 		case "appid":
 			if id, err := strconv.ParseUint(val, 10, 32); err == nil {
 				game.AppID = uint32(id)
+				game.HeaderURL = fmt.Sprintf("https://cdn.cloudflare.steamstatic.com/steam/apps/%d/header.jpg", game.AppID)
 			}
 		case "name":
 			game.Name = val

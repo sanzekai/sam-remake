@@ -45,6 +45,7 @@ const (
 	susGetNumAchievements            = 13
 	susGetAchievementName            = 14
 	susRequestUserStats              = 15
+	susResetAllStats                 = 20
 	susGetAchievementAchievedPercent = 36
 )
 
@@ -65,12 +66,15 @@ type UserStatsReceived struct {
 
 // Achievement represents a Steam achievement and its current state.
 type Achievement struct {
-	ID            string
-	Name          string
-	Description   string
-	IsUnlocked    bool
-	UnlockTime    uint32
-	GlobalPercent float32
+	ID            string  `json:"id"`
+	Name          string  `json:"name"`
+	Description   string  `json:"description"`
+	IsUnlocked    bool    `json:"isUnlocked"`
+	UnlockTime    uint32  `json:"unlockTime"`
+	GlobalPercent float32 `json:"globalPercent"`
+	Hidden        bool    `json:"hidden"`
+	IconURL       string  `json:"iconUrl"`
+	IconGrayURL   string  `json:"iconGrayUrl"`
 }
 
 // Client manages the connection to the local Steam client via steamclient64.dll / steamclient.so.
@@ -221,6 +225,8 @@ func (c *Client) GetAchievements() ([]Achievement, error) {
 	defer nameKeyFree()
 	descKeyPtr, descKeyFree, _ := goStringToC("desc")
 	defer descKeyFree()
+	hiddenKeyPtr, hiddenKeyFree, _ := goStringToC("hidden")
+	defer hiddenKeyFree()
 
 	for i := uint32(0); i < count; i++ {
 		idPtr := vtableCall(c.steamUserStats, susGetAchievementName, uintptr(i))
@@ -246,6 +252,7 @@ func (c *Client) GetAchievements() ([]Achievement, error) {
 
 		namePtr := vtableCall(c.steamUserStats, susGetAchievementDisplayAttr, idCPtr, nameKeyPtr)
 		descPtr := vtableCall(c.steamUserStats, susGetAchievementDisplayAttr, idCPtr, descKeyPtr)
+		hiddenPtr := vtableCall(c.steamUserStats, susGetAchievementDisplayAttr, idCPtr, hiddenKeyPtr)
 
 		var percent float32
 		vtableCall(c.steamUserStats, susGetAchievementAchievedPercent, idCPtr, uintptr(unsafe.Pointer(&percent)))
@@ -259,6 +266,7 @@ func (c *Client) GetAchievements() ([]Achievement, error) {
 			IsUnlocked:    unlocked != 0,
 			UnlockTime:    unlockTime,
 			GlobalPercent: percent,
+			Hidden:        cStringToGo(hiddenPtr) == "1",
 		})
 	}
 
@@ -349,6 +357,18 @@ func (c *Client) SetStatFloat(name string, val float32) error {
 func (c *Client) StoreStats() error {
 	if byte(vtableCall(c.steamUserStats, susStoreStats)) == 0 {
 		return fmt.Errorf("StoreStats failed")
+	}
+	return nil
+}
+
+// ResetAllStats resets all user stats (and optionally achievements) for the current AppID.
+func (c *Client) ResetAllStats(achievementsToo bool) error {
+	var flag uintptr
+	if achievementsToo {
+		flag = 1
+	}
+	if byte(vtableCall(c.steamUserStats, susResetAllStats, flag)) == 0 {
+		return fmt.Errorf("ResetAllStats failed")
 	}
 	return nil
 }
