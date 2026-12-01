@@ -1,5 +1,6 @@
 import React from "react";
 import { scheduler } from "../../wailsjs/go/models";
+import { BrowserOpenURL } from "../../wailsjs/runtime/runtime";
 
 interface StatusBarProps {
   connectedAppId: number | null;
@@ -47,6 +48,12 @@ export const StatusBar: React.FC<StatusBarProps> = ({
         {statusMessage && (
           <span className="text-[#66c0f4] font-medium truncate max-w-md">{statusMessage}</span>
         )}
+        <span
+          onClick={() => BrowserOpenURL("https://sanzekai.com")}
+          className="text-[11px] text-slate-500/70 hover:text-[#66c0f4] transition-colors cursor-pointer select-none"
+        >
+          sanzekai.com
+        </span>
       </div>
     </footer>
   );
