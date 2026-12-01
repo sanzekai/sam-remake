@@ -21,6 +21,7 @@ import { Sidebar } from "./components/Sidebar";
 import { HomeGrid } from "./components/HomeGrid";
 import { GameWorkspace } from "./components/GameWorkspace";
 import { StatusBar } from "./components/StatusBar";
+import { SplashScreen } from "./components/SplashScreen";
 import { AlertCircle, AlertTriangle, Loader2, Power } from "lucide-react";
 
 const FAVORITES_STORAGE_KEY = "sam-remake-favorites";
@@ -48,6 +49,7 @@ function App() {
     appId: number;
     name?: string;
   } | null>(null);
+  const [showSplash, setShowSplash] = useState(true);
 
   const [favorites, setFavorites] = useState<Set<number>>(() => {
     try {
@@ -382,6 +384,7 @@ function App() {
 
   return (
     <div className="h-screen w-screen flex flex-col bg-[#1b2838] text-[#c7d5e0] overflow-hidden">
+      {showSplash && <SplashScreen onFinish={() => setShowSplash(false)} />}
       <div className="flex-1 flex min-h-0 overflow-hidden">
         <Sidebar
           games={games}
