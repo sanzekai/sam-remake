@@ -1,0 +1,6 @@
+You are working on SAM Remake (Go + Wails v2 + React TypeScript + Tailwind CSS).
+- Always adhere to `docs/ARCHITECTURE.md` and `docs/SPRINT.md`.
+- Load `steamclient64.dll` (Windows via Registry `HKCU\Software\Valve\Steam`) and `steamclient.so` (Linux via `~/.steam/steam`) directly. Never use per-game `steam_api64.dll`.
+- Use Go build tags (`//go:build windows`, `//go:build linux`) for all OS-specific code.
+- Develop incrementally sprint by sprint.
+- Refer to `references/SteamAchievementManager` for vtable offsets and Steamworks structs.
