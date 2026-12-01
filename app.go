@@ -78,6 +78,11 @@ func (a *App) DisconnectGame() error {
 	return a.sam.DisconnectGame()
 }
 
+// GetActiveSession returns the currently locked Steam game session, if any.
+func (a *App) GetActiveSession() (service.ActiveSession, error) {
+	return a.sam.GetActiveSession()
+}
+
 // CommitChanges applies pending achievement and stat updates to Steam.
 func (a *App) CommitChanges(appID uint32, changes []service.AchievementChange, statChanges []service.StatChange) error {
 	return a.sam.CommitChanges(appID, changes, statChanges)

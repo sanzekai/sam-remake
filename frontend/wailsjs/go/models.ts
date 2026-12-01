@@ -188,6 +188,20 @@ export namespace service {
 	        this.unlock = source["unlock"];
 	    }
 	}
+	export class ActiveSession {
+	    appId: number;
+	    gameName: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new ActiveSession(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.appId = source["appId"];
+	        this.gameName = source["gameName"];
+	    }
+	}
 	export class GameSessionData {
 	    appId: number;
 	    achievements: steam.Achievement[];

@@ -4,7 +4,9 @@ import {
   ClearQueue,
   CommitChanges,
   ConnectGame,
+  DisconnectGame,
   FetchGlobalRarity,
+  GetActiveSession,
   GetInstalledGames,
   GetQueueState,
   PauseQueue,
@@ -19,7 +21,7 @@ import { Sidebar } from "./components/Sidebar";
 import { HomeGrid } from "./components/HomeGrid";
 import { GameWorkspace } from "./components/GameWorkspace";
 import { StatusBar } from "./components/StatusBar";
-import { AlertCircle, Loader2 } from "lucide-react";
+import { AlertCircle, AlertTriangle, Loader2, Power } from "lucide-react";
 
 const FAVORITES_STORAGE_KEY = "sam-remake-favorites";
 
@@ -42,6 +44,10 @@ function App() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [steamOnline, setSteamOnline] = useState(false);
+  const [switchWarningTarget, setSwitchWarningTarget] = useState<{
+    appId: number;
+    name?: string;
+  } | null>(null);
 
   const [favorites, setFavorites] = useState<Set<number>>(() => {
     try {
@@ -63,6 +69,14 @@ function App() {
     GetQueueState()
       .then((snap) => {
         if (snap) setQueueState(snap);
+      })
+      .catch(() => {});
+
+    GetActiveSession()
+      .then((sess) => {
+        if (sess && sess.appId > 0) {
+          connectToGame(sess.appId, sess.gameName);
+        }
       })
       .catch(() => {});
 
@@ -102,7 +116,7 @@ function App() {
     });
   };
 
-  const handleSelectGame = async (appId: number, knownName?: string) => {
+  const connectToGame = async (appId: number, knownName?: string) => {
     setErrorMsg(null);
     setStatusMsg(`Connecting to AppID ${appId}...`);
     setLoadingAppId(appId);
@@ -126,6 +140,41 @@ function App() {
       setStatusMsg(null);
     } finally {
       setLoadingAppId(null);
+    }
+  };
+
+  const handleSelectGame = async (appId: number, knownName?: string) => {
+    if (selectedAppId !== null && selectedAppId !== appId) {
+      setSwitchWarningTarget({ appId, name: knownName });
+      return;
+    }
+    await connectToGame(appId, knownName);
+  };
+
+  const handleDisconnect = async () => {
+    setErrorMsg(null);
+    try {
+      await DisconnectGame();
+    } catch {
+      // ignore
+    }
+    setSelectedAppId(null);
+    setSelectedGameName("");
+    setAchievements([]);
+    setStats([]);
+    setPendingAch({});
+    setPendingStats({});
+    setSteamOnline(false);
+    setActiveView("home");
+    setStatusMsg("Disconnected from Steam session.");
+  };
+
+  const handleDisconnectAndSwitch = async () => {
+    const target = switchWarningTarget;
+    setSwitchWarningTarget(null);
+    await handleDisconnect();
+    if (target) {
+      await connectToGame(target.appId, target.name);
     }
   };
 
@@ -406,10 +455,46 @@ function App() {
               onRemoveQueueItem={handleRemoveQueueItem}
               onRefreshGame={async () => {
                 if (selectedAppId) {
-                  await handleSelectGame(selectedAppId, selectedGameName);
+                  await connectToGame(selectedAppId, selectedGameName);
                 }
               }}
+              onDisconnect={handleDisconnect}
             />
+          )}
+
+          {/* Warn-on-Switch Modal */}
+          {switchWarningTarget && (
+            <div className="fixed inset-0 bg-black/75 flex items-center justify-center z-50 p-4">
+              <div className="bg-[#16202d] border border-amber-500/60 rounded-lg max-w-md w-full p-5 space-y-4 shadow-2xl">
+                <div className="flex items-center gap-3 text-amber-400">
+                  <AlertTriangle className="w-6 h-6 shrink-0" />
+                  <h3 className="text-base font-bold text-white">Sesi Aktif Terdeteksi!</h3>
+                </div>
+                <p className="text-xs text-[#c7d5e0] leading-relaxed">
+                  Anda sedang mengelola{" "}
+                  <strong className="text-white">
+                    {selectedGameName || `AppID ${selectedAppId}`}
+                  </strong>
+                  . Harap putuskan koneksi (Disconnect) dari game ini terlebih dahulu sebelum
+                  membuka game lain.
+                </p>
+                <div className="flex items-center justify-end gap-2 pt-2">
+                  <button
+                    onClick={() => setSwitchWarningTarget(null)}
+                    className="px-3.5 py-1.5 rounded bg-[#212b38] hover:bg-[#2a3748] text-xs font-medium text-[#c7d5e0] hover:text-white cursor-pointer"
+                  >
+                    Mengerti / Tutup
+                  </button>
+                  <button
+                    onClick={handleDisconnectAndSwitch}
+                    className="flex items-center gap-1.5 px-3.5 py-1.5 rounded bg-red-600 hover:bg-red-500 text-xs font-semibold text-white cursor-pointer"
+                  >
+                    <Power className="w-3.5 h-3.5" />
+                    Disconnect Sekarang
+                  </button>
+                </div>
+              </div>
+            </div>
           )}
         </main>
       </div>

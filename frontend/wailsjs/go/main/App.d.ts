@@ -24,6 +24,8 @@ export function FetchGlobalRarity(arg1:number):Promise<Record<string, number>>;
 
 export function GetActiveIdlers():Promise<Array<idler.IdlerSession>>;
 
+export function GetActiveSession():Promise<service.ActiveSession>;
+
 export function GetInstalledGames():Promise<Array<library.Game>>;
 
 export function GetQueueState():Promise<scheduler.QueueSnapshot>;

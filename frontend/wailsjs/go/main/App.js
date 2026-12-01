@@ -38,6 +38,10 @@ export function GetActiveIdlers() {
   return window['go']['main']['App']['GetActiveIdlers']();
 }
 
+export function GetActiveSession() {
+  return window['go']['main']['App']['GetActiveSession']();
+}
+
 export function GetInstalledGames() {
   return window['go']['main']['App']['GetInstalledGames']();
 }

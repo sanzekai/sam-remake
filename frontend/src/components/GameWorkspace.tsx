@@ -19,6 +19,7 @@ import {
   Lock,
   Unlock,
   AlertTriangle,
+  Power,
 } from "lucide-react";
 import { library, scheduler, steam } from "../../wailsjs/go/models";
 import { SmartQueuePanel } from "./SmartQueuePanel";
@@ -50,6 +51,7 @@ interface GameWorkspaceProps {
   onReorderQueue: (orderedIds: string[]) => Promise<void>;
   onRemoveQueueItem: (id: string) => Promise<void>;
   onRefreshGame: () => Promise<void>;
+  onDisconnect: () => Promise<void>;
 }
 
 export const GameWorkspace: React.FC<GameWorkspaceProps> = ({
@@ -77,6 +79,7 @@ export const GameWorkspace: React.FC<GameWorkspaceProps> = ({
   onReorderQueue,
   onRemoveQueueItem,
   onRefreshGame,
+  onDisconnect,
 }) => {
   const [mainTab, setMainTab] = useState<"manual" | "queue">("manual");
   const [manualSubTab, setManualSubTab] = useState<"achievements" | "stats">("achievements");
@@ -274,6 +277,15 @@ export const GameWorkspace: React.FC<GameWorkspaceProps> = ({
                 {pendingCount}
               </span>
             )}
+          </button>
+
+          <button
+            onClick={onDisconnect}
+            title="Disconnect from current game session"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded bg-[#212b38] border border-red-500/40 hover:bg-red-600/20 hover:border-red-400 text-xs font-semibold text-red-300 hover:text-red-200 transition cursor-pointer"
+          >
+            <Power className="w-3.5 h-3.5" />
+            <span>Disconnect</span>
           </button>
         </div>
       </div>

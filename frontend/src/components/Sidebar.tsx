@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Home, Search, Star, Gamepad2, ArrowRight, Wifi, WifiOff } from "lucide-react";
+import { Home, Search, Star, Gamepad2, ArrowRight, Wifi, WifiOff, Lock } from "lucide-react";
 import { library } from "../../wailsjs/go/models";
 
 interface SidebarProps {
@@ -137,6 +137,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         ) : (
           filteredGames.map((game) => {
             const isActive = activeView === "game" && selectedAppId === game.appId;
+            const isLockedOther = selectedAppId !== null && selectedAppId !== game.appId;
             const isLoading = loadingAppId === game.appId;
             const isFav = favorites.has(game.appId);
 
@@ -147,6 +148,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 className={`w-full flex items-center gap-2.5 px-2 py-1.5 rounded text-left transition group ${
                   isActive
                     ? "bg-[#2a475e] text-white"
+                    : isLockedOther
+                    ? "text-[#8f98a0] opacity-60 hover:opacity-85 hover:bg-[#212b38]/60"
                     : "text-[#c7d5e0] hover:bg-[#212b38] hover:text-white"
                 }`}
               >
@@ -165,7 +168,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 {isLoading && (
                   <span className="w-2 h-2 rounded-full bg-[#66c0f4] animate-ping shrink-0" />
                 )}
-                {!isLoading && isFav && (
+                {!isLoading && isLockedOther && (
+                  <Lock className="w-3 h-3 text-[#67707b] shrink-0" />
+                )}
+                {!isLoading && !isLockedOther && isFav && (
                   <Star className="w-3 h-3 text-amber-400 shrink-0" fill="currentColor" />
                 )}
               </button>

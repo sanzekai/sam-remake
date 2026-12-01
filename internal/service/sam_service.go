@@ -38,13 +38,20 @@ type StatChange struct {
 
 // SAMService provides a thread-safe bridge between the Wails UI and Steamworks.
 type SAMService struct {
-	mu           sync.Mutex
-	client       *steam.Client
-	currentAppID uint32
-	achievements []steam.Achievement
-	stats        []steam.StatDefinition
-	scheduler    *scheduler.Scheduler
-	idler        *idler.Manager
+	mu             sync.Mutex
+	client         *steam.Client
+	currentAppID   uint32
+	activeGameName string
+	achievements   []steam.Achievement
+	stats          []steam.StatDefinition
+	scheduler      *scheduler.Scheduler
+	idler          *idler.Manager
+}
+
+// ActiveSession represents the currently locked Steam game session.
+type ActiveSession struct {
+	AppID    uint32 `json:"appId"`
+	GameName string `json:"gameName"`
 }
 
 // NewSAMService creates a new SAMService instance.
@@ -87,10 +94,19 @@ func (s *SAMService) ConnectGame(appID uint32) (*GameSessionData, error) {
 		return nil, fmt.Errorf("invalid AppID: 0")
 	}
 
+	if s.currentAppID != 0 && s.currentAppID != appID {
+		name := s.activeGameName
+		if name == "" {
+			name = fmt.Sprintf("AppID %d", s.currentAppID)
+		}
+		return nil, fmt.Errorf("Gagal: Sesi game %s (AppID: %d) masih aktif. Harap putuskan koneksi (disconnect) terlebih dahulu.", name, s.currentAppID)
+	}
+
 	if s.client != nil {
 		s.client.Disconnect()
 		s.client = nil
 		s.currentAppID = 0
+		s.activeGameName = ""
 	}
 
 	client := &steam.Client{}
@@ -152,6 +168,17 @@ func (s *SAMService) ConnectGame(appID uint32) (*GameSessionData, error) {
 
 	s.client = client
 	s.currentAppID = appID
+	s.activeGameName = fmt.Sprintf("AppID %d", appID)
+	if steamPath, err := steam.GetSteamInstallPath(); err == nil {
+		if games, err := library.DiscoverInstalledGames(steamPath); err == nil {
+			for _, g := range games {
+				if g.AppID == appID && g.Name != "" {
+					s.activeGameName = g.Name
+					break
+				}
+			}
+		}
+	}
 	s.achievements = achievements
 	s.stats = stats
 
@@ -170,9 +197,22 @@ func (s *SAMService) DisconnectGame() error {
 	if s.client != nil {
 		s.client.Disconnect()
 		s.client = nil
-		s.currentAppID = 0
 	}
+	s.currentAppID = 0
+	s.activeGameName = ""
+	s.achievements = nil
+	s.stats = nil
 	return nil
+}
+
+// GetActiveSession returns the currently active locked game session, if any.
+func (s *SAMService) GetActiveSession() (ActiveSession, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return ActiveSession{
+		AppID:    s.currentAppID,
+		GameName: s.activeGameName,
+	}, nil
 }
 
 // CommitChanges applies pending achievement and stat updates and calls StoreStats.
