@@ -18,6 +18,7 @@ func GetSteamInstallPath() (string, error) {
 	candidates := []string{
 		filepath.Join(home, ".steam", "steam"),
 		filepath.Join(home, ".local", "share", "Steam"),
+		filepath.Join(home, ".var", "app", "com.valvesoftware.Steam", ".local", "share", "Steam"),
 	}
 
 	for _, dir := range candidates {
@@ -26,5 +27,5 @@ func GetSteamInstallPath() (string, error) {
 		}
 	}
 
-	return "", fmt.Errorf("steam installation path not found in ~/.steam/steam or ~/.local/share/Steam")
+	return "", fmt.Errorf("steam installation path not found in ~/.steam/steam, ~/.local/share/Steam, or Flatpak Steam")
 }

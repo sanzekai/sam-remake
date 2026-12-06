@@ -24,7 +24,26 @@
 - **Node.js:** 18+
 - **Wails CLI:** v2 (`go install github.com/wailsapp/wails/v2/cmd/wails@latest`)
 - **Windows:** Windows 10/11 (x64) with Steam Desktop Client running
-- **Linux:** x64 Linux distribution with Steam Desktop Client running, `libgtk-3-dev`, `libwebkit2gtk-4.1-dev` (or `4.0-dev`), and `gcc`/`pkg-config` for Wails
+
+## Linux Prerequisites & Build
+
+- **System Dependencies:**
+  - **Fedora:** `sudo dnf install -y gcc-c++ gtk3-devel webkit2gtk4.1-devel`
+  - **Ubuntu / Debian:** `sudo apt install -y build-essential libgtk-3-dev libwebkit2gtk-4.1-dev` (or `libwebkit2gtk-4.0-dev` on older releases)
+  - **Arch Linux:** `sudo pacman -S --needed base-devel gtk3 webkit2gtk-4.1`
+- **Steam Client:** Steam Desktop Client must be logged in and running (supports both native Linux games and Proton titles, as well as native and Flatpak Steam installations).
+- **Verify & Build:**
+
+```bash
+# Verify Wails and system dependencies
+wails doctor
+
+# Run in development mode
+wails dev
+
+# Build standalone Linux binary (outputs to build/bin/sam-remake)
+wails build -clean
+```
 
 ## Quick Start
 
