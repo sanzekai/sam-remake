@@ -45,7 +45,24 @@ wails dev
 wails build -clean
 ```
 
-## Quick Start
+## One-Line Install
+
+### Linux (Bash)
+```bash
+curl -fsSL https://raw.githubusercontent.com/sanzekai/sam-remake/master/install.sh | bash
+```
+
+### Windows (PowerShell)
+```powershell
+irm https://raw.githubusercontent.com/sanzekai/sam-remake/master/install.ps1 | iex
+```
+
+After installation, run directly from your terminal:
+```bash
+sam-remake
+```
+
+## Quick Start (Manual Build)
 
 ```bash
 # Clone the repository
