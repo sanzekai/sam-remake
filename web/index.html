@@ -19,7 +19,8 @@
       </a>
       <nav class="topbar-nav">
         <a href="#preview" class="nav-link">Preview</a>
-        <a href="#specs" class="nav-link">Architecture</a>
+        <a href="#features" class="nav-link">Features</a>
+        <a href="#compare" class="nav-link">Compare</a>
         <a href="https://github.com/sanzekai/sam-remake" target="_blank" rel="noopener noreferrer" class="nav-link nav-github">
           <svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true">
             <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/>
@@ -75,78 +76,102 @@
       </div>
     </section>
 
-    <!-- Mockup Preview UI -->
+    <!-- Client Interface Preview -->
     <section id="preview" class="preview-section">
       <div class="container">
         <div class="section-header">
           <h2>Client Interface Preview</h2>
-          <p>Select a game from the library or toggle achievements below to preview the workflow.</p>
+          <p>Browse your Steam library and manage achievements for any title.</p>
         </div>
 
-        <div class="steam-window">
-          <div class="steam-window-bar">
-            <div class="window-title">
-              <img src="appicon.png" alt="" width="16" height="16" />
-              <span>SAM Remake — Connected to Steam IPC</span>
-            </div>
-            <div class="window-status">
-              <span class="status-dot"></span>
-              <span>SteamUser023 · Online</span>
-            </div>
-          </div>
-
-          <div class="steam-window-body">
-            <!-- Left Sidebar: Game List -->
-            <aside class="game-sidebar">
-              <div class="sidebar-search">
-                <input type="text" id="game-filter" placeholder="Filter games or AppID..." aria-label="Filter games or AppID" />
-              </div>
-              <ul class="game-list" id="game-list"></ul>
-            </aside>
-
-            <!-- Right Panel: Achievements -->
-            <div class="achievement-panel">
-              <div class="panel-toolbar">
-                <div class="selected-game-info">
-                  <h3 id="selected-game-title">Portal 2</h3>
-                  <span id="selected-game-meta" class="game-meta">AppID: 620 · Installed</span>
-                </div>
-                <div class="panel-actions">
-                  <button type="button" id="btn-unlock-all" class="btn-secondary">Unlock All</button>
-                  <button type="button" id="btn-lock-all" class="btn-secondary">Lock All</button>
-                  <button type="button" id="btn-commit" class="btn-commit">Commit Changes</button>
-                </div>
-              </div>
-
-              <div class="achievement-list" id="achievement-list"></div>
-            </div>
-          </div>
+        <div class="preview-grid">
+          <figure class="preview-card">
+            <img src="ss-home.png" alt="SAM Remake library view showing Steam games" loading="lazy" />
+            <figcaption>Library View — Browse installed games or search by AppID</figcaption>
+          </figure>
+          <figure class="preview-card">
+            <img src="ss-game.png" alt="SAM Remake achievement manager view for a selected game" loading="lazy" />
+            <figcaption>Achievement Manager — Toggle, unlock, or lock achievements and commit changes</figcaption>
+          </figure>
         </div>
       </div>
     </section>
 
-    <!-- Technical Specs (3 Columns) -->
-    <section id="specs" class="specs-section">
+    <!-- Core Features (4 Cards) -->
+    <section id="features" class="specs-section">
       <div class="container">
+        <div class="section-header">
+          <h2>Core Features</h2>
+          <p>Direct Steam IPC control for achievement management, snapshots, and idling.</p>
+        </div>
         <div class="specs-grid">
           <article class="spec-card">
-            <h3>Direct IPC Bridge</h3>
+            <h3>Smart Queue (Timed Unlock)</h3>
             <p>
-              Loads <code>steamclient64.dll</code> on Windows and <code>steamclient.so</code> on Linux directly without depending on per-game <code>steam_api</code> libraries.
+              Schedule locked achievements by global rarity with base delay, random jitter, and automatic phase pauses so timestamps look natural.
             </p>
           </article>
           <article class="spec-card">
-            <h3>Full Library Access</h3>
+            <h3>Manual Edit &amp; Snapshot</h3>
             <p>
-              Reads installed games, uninstalled games in your Steam library, and supports manual AppID lookup for any title.
+              Toggle achievements one by one with pending-change staging, sort by global rarity, create backup snapshots, or reset all progress in one click.
             </p>
           </article>
           <article class="spec-card">
-            <h3>Native Desktop &amp; CLI</h3>
+            <h3>Full Library &amp; Uninstalled Games</h3>
             <p>
-              Built with Go, React, and Wails for Windows and Linux, supporting both native installations and Flatpak Steam environments.
+              Browse all owned, installed, and uninstalled games, search by name or AppID, and pin favorites without downloading game files.
             </p>
           </article>
+          <article class="spec-card">
+            <h3>Playtime Idler</h3>
+            <p>
+              Run background game sessions via local Steam IPC to idle playtime or drop trading cards without launching the actual game.
+            </p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Comparison Table -->
+    <section id="compare" class="compare-section">
+      <div class="container">
+        <div class="section-header">
+          <h2>SAM Classic vs. SAM Remake</h2>
+          <p>Key differences between the original .NET tool and SAM Remake.</p>
+        </div>
+        <div class="compare-table-wrap">
+          <table class="compare-table">
+            <thead>
+              <tr>
+                <th>Feature</th>
+                <th>SAM Classic</th>
+                <th class="col-remake">SAM Remake</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td class="col-label">Platform</td>
+                <td>Windows only (32-bit .NET WinForms)</td>
+                <td class="col-remake">Windows &amp; Linux native (64-bit Go + React + Wails, supports native &amp; Flatpak Steam)</td>
+              </tr>
+              <tr>
+                <td class="col-label">Unlocking Mode</td>
+                <td>Instant bulk unlock only</td>
+                <td class="col-remake">Manual Edit + Smart Queue (timed delay, random jitter, phase pauses)</td>
+              </tr>
+              <tr>
+                <td class="col-label">Safety &amp; Backup</td>
+                <td>No state backup</td>
+                <td class="col-remake">Built-in Snapshot (backup &amp; restore) + pending-change staging</td>
+              </tr>
+              <tr>
+                <td class="col-label">Extras &amp; CLI</td>
+                <td>Two separate <code>.exe</code> windows, GUI only</td>
+                <td class="col-remake">Single-window UI, built-in Playtime Idler, and <code>sam-remake-cli</code> on Linux</td>
+              </tr>
+            </tbody>
+          </table>
         </div>
       </div>
     </section>

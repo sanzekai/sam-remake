@@ -1,4 +1,5 @@
 :root {
+  color-scheme: dark;
   --bg-darkest: #171a21;
   --bg-panel: #1b2838;
   --bg-surface: #16202d;
@@ -213,6 +214,11 @@ code {
   font-size: 0.82rem;
   overflow-x: auto;
   white-space: nowrap;
+  scrollbar-width: none; /* Firefox */
+}
+
+.terminal-box code::-webkit-scrollbar {
+  display: none; /* Chrome/Edge */
 }
 
 .btn-copy {
@@ -256,6 +262,41 @@ code {
 .section-header p {
   color: var(--text-muted);
   font-size: 0.92rem;
+}
+
+.preview-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 20px;
+}
+
+.preview-card {
+  margin: 0;
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  border-radius: 4px;
+  overflow: hidden;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
+}
+
+.preview-card img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.preview-card figcaption {
+  padding: 12px 14px;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+  border-top: 1px solid var(--border-color);
+  background-color: var(--bg-darkest);
+}
+
+@media (max-width: 768px) {
+  .preview-grid {
+    grid-template-columns: 1fr;
+  }
 }
 
 .steam-window {
@@ -504,11 +545,12 @@ code {
 /* Specs Section */
 .specs-section {
   padding: 48px 0;
+  border-bottom: 1px solid var(--border-color);
 }
 
 .specs-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 20px;
 }
 
@@ -528,6 +570,66 @@ code {
 .spec-card p {
   color: var(--text-primary);
   font-size: 0.9rem;
+}
+
+/* Comparison Table */
+.compare-section {
+  padding: 48px 0;
+}
+
+.compare-table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--border-color);
+  border-radius: 4px;
+  background-color: var(--bg-surface);
+}
+
+.compare-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 0.9rem;
+}
+
+.compare-table th,
+.compare-table td {
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--border-color);
+  vertical-align: top;
+}
+
+.compare-table thead th {
+  background-color: var(--bg-darkest);
+  color: var(--text-bright);
+  font-weight: 600;
+  font-size: 0.88rem;
+  letter-spacing: 0.02em;
+}
+
+.compare-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.compare-table tbody tr:hover {
+  background-color: var(--bg-hover);
+}
+
+.compare-table .col-label {
+  color: var(--text-bright);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.compare-table thead th.col-remake {
+  color: var(--accent-blue);
+  border-left: 1px solid var(--border-color);
+  background-color: rgba(92, 126, 16, 0.14);
+}
+
+.compare-table tbody td.col-remake {
+  color: var(--text-bright);
+  border-left: 1px solid var(--border-color);
+  background-color: rgba(92, 126, 16, 0.06);
 }
 
 /* Footer */
