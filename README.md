@@ -30,7 +30,7 @@ Simply download and run `sam-remake.exe` directly—no installation or terminal 
 Install both the GUI and CLI binaries with a single command:
 
 ```bash
-curl -sL https://raw.githubusercontent.com/sanzekai/sam-remake/main/install.sh | bash
+curl -sL https://raw.githubusercontent.com/sanzekai/sam-remake/master/install.sh | bash
 ```
 
 **System Prerequisites:**
