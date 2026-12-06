@@ -45,22 +45,23 @@ wails dev
 wails build -clean
 ```
 
-## One-Line Install
+## Installation
 
-### Linux (Bash)
+### Windows (GUI)
+
+[![Download for Windows](https://img.shields.io/badge/Download-sam--remake.exe-blue?style=for-the-badge&logo=windows)](https://github.com/sanzekai/sam-remake/releases/latest/download/sam-remake.exe)
+
+Cukup unduh dan jalankan `sam-remake.exe` langsung tanpa instalasi (pastikan Steam Desktop Client sedang berjalan).
+
+### Linux (GUI & CLI)
+
 ```bash
-curl -fsSL https://raw.githubusercontent.com/sanzekai/sam-remake/master/install.sh | bash
+curl -sL https://raw.githubusercontent.com/sanzekai/sam-remake/main/install.sh | bash
 ```
 
-### Windows (PowerShell)
-```powershell
-irm https://raw.githubusercontent.com/sanzekai/sam-remake/master/install.ps1 | iex
-```
-
-After installation, run directly from your terminal:
-```bash
-sam-remake
-```
+Setelah instalasi selesai, jalankan dari terminal:
+- **GUI:** `sam-remake`
+- **CLI:** `sam-remake-cli`
 
 ## Quick Start (Manual Build)
 
