@@ -27,20 +27,17 @@ Simply download and run `sam-remake.exe` directly—no installation or terminal 
 
 ### Linux (GUI & CLI — One-Line Install)
 
-Install both the GUI and CLI binaries with a single command:
+Install both the GUI and CLI binaries (including system dependencies, desktop entry, and icon) with a single command:
 
 ```bash
 curl -sL https://raw.githubusercontent.com/sanzekai/sam-remake/master/install.sh | bash
 ```
 
-**System Prerequisites:**
-- **Fedora:** `sudo dnf install -y gcc-c++ gtk3-devel webkit2gtk4.1-devel`
-- **Ubuntu / Debian:** `sudo apt install -y build-essential libgtk-3-dev libwebkit2gtk-4.1-dev`
-- **Arch Linux:** `sudo pacman -S --needed base-devel gtk3 webkit2gtk-4.1`
+Supports **Fedora / RHEL**, **Ubuntu / Debian / Pop!_OS / Mint**, **Arch Linux / SteamOS**, and **openSUSE**.
 
 Ensure the Steam Desktop Client is logged in and running, then launch either binary:
-- **GUI:** `sam-remake`
-- **CLI:** `sam-remake-cli` (e.g., `sam-remake-cli -appid 440 -list`)
+- **GUI:** `sam-remake` (or from your Application Launcher)
+- **CLI:** `sam-remake-cli --help` (e.g., `sam-remake-cli -appid 440 -list`)
 
 ## Build from Source
 
